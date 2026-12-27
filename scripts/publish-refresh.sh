@@ -21,8 +21,8 @@ if [[ "$(gh api "repos/$repo/git/ref/heads/main" --jq .object.sha)" != "$base" ]
 fi
 
 # レビュー中の変更を上書きせず、同じ目的のPRの重複も防ぐ。
-pending=$(gh pr list --repo "$repo" --base main --state open --json headRefName,isCrossRepository,url \
-  --jq '[.[] | select(.isCrossRepository == false and (.headRefName | startswith("updates/pwa-checks-")))] | .[0].url // empty')
+pending=$(gh api "repos/$repo/pulls?state=open&base=main" --paginate \
+  --jq '.[] | select(.head.repo.id == .base.repo.id and (.head.ref | startswith("updates/pwa-checks-"))) | .html_url')
 if [[ -n "$pending" ]]; then
   echo "確認待ちの更新PRがあります。 $pending"
   exit 0

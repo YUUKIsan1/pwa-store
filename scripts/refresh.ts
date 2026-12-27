@@ -35,8 +35,11 @@ async function diagnose(app: Listing, previous: CheckRecord | undefined, inspect
   if (typeof result === "string") return result;
   if (result.inputOrigin !== origin || !sameApp(result)) return "診断先の不一致";
 
-  // 補助リクエストの失敗も未検出になるため、前回の合格項目が消えた場合は再現を確認する。
-  if (previous?.passed.some((key) => !result.passed.includes(key))) {
+  // アイコンの一部が前回も不合格の場合、取得失敗が増えても点数は変わらない。
+  const icons = result.observations?.icons;
+  const changedIconFailures =
+    icons && icons.failures.length > 0 && !isDeepStrictEqual(icons, previous?.observations?.icons);
+  if (previous && (changedIconFailures || previous.passed.some((key) => !result.passed.includes(key)))) {
     const confirmation = await attempt();
     if (typeof confirmation === "string") return confirmation;
     if (equivalent(previous, confirmation)) return previous;

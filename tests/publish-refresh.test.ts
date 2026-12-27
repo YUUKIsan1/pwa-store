@@ -42,7 +42,11 @@ test("publish only the changed checks file, using the Markdown summary and the i
       case "$1 $2" in
         "api repos/sample/store/git/ref/heads/main")
           if [[ "$STATE" == stale ]]; then echo newer; else git rev-parse HEAD; fi ;;
-        "pr list") if [[ "$STATE" == pending ]]; then echo pending; fi ;;
+        "api repos/sample/store/pulls?state=open&base=main")
+          [[ "$3" == --paginate && "$4" == --jq ]] || return 1
+          jq -r "$5" page-1.json
+          if [[ "$STATE" == page-error ]]; then return 1; fi
+          jq -r "$5" page-2.json ;;
         "api repos/sample/store/git/trees") echo tree-id ;;
         "api repos/sample/store/git/commits") echo 1234567890abcdef ;;
         "api repos/sample/store/git/refs") true ;;
@@ -64,9 +68,27 @@ test("publish only the changed checks file, using the Markdown summary and the i
   assert.equal(calls(), "");
   writeFileSync(join(cwd, file), '{"example":{}}\n');
   assert.notEqual(publish("stale").status, 0);
-  assert.equal(publish("pending").status, 0);
+  const pull = (number: number, ref: string, repoId = 1) => ({
+    base: { repo: { id: 1 } },
+    head: { repo: { id: repoId }, ref },
+    html_url: "https://github.com/sample/store/pull/" + number,
+  });
+  const prefix = "updates/pwa-checks-";
+  const page = Array.from({ length: 30 }, (_, i) => pull(i + 1, "feature/" + i));
+  page[0] = pull(1, prefix + "fork", 2);
+  writeFileSync(join(cwd, "page-1.json"), JSON.stringify(page));
+  writeFileSync(join(cwd, "page-2.json"), JSON.stringify([pull(31, prefix + "weekly")]));
+  const later = publish();
+  assert.equal(later.status, 0, later.stderr);
+  assert.match(later.stdout, /確認待ち.*store\/pull\/31/);
+  assert.doesNotMatch(later.stdout, /store\/pull\/1\b/);
+  assert.notEqual(publish("page-error").status, 0);
+  writeFileSync(join(cwd, "page-2.json"), "[]");
+  writeFileSync(join(cwd, "page-1.json"), JSON.stringify([pull(1, prefix + "weekly")]));
+  assert.match(publish().stdout, /確認待ち.*store\/pull\/1\b/);
   assert.doesNotMatch(calls(), /git\/trees|git\/commits|git\/refs|pr create/);
 
+  writeFileSync(join(cwd, "page-1.json"), JSON.stringify(page));
   const result = publish();
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /created/);

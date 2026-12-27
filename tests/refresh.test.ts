@@ -84,6 +84,43 @@ test("a single timeout or one missing optional resource cannot erase a passing r
   }
 });
 
+function iconCheck(failures: string[], checkedAt: string): CheckRecord {
+  return {
+    ...good,
+    checkedAt,
+    passed: full.filter((key) => key !== "icons"),
+    observations: { ...good.observations, icons: { checked: 2, failures } },
+  };
+}
+
+const oneIcon = iconCheck(["取得失敗"], good.checkedAt);
+const noIcons = iconCheck(["取得失敗", "取得失敗"], "2027-01-04T00:00:00.000Z");
+
+test("one of two icons recovers after a timeout and the original evidence and date are retained", async () => {
+  let calls = 0;
+  const run = await refresh([app], { example: oneIcon }, async () =>
+    ++calls === 1 ? noIcons : { ...oneIcon, checkedAt: "2027-01-04T00:00:01.000Z" },
+  );
+  assert.equal(calls, 2);
+  assert.equal(run.changed, false);
+  assert.equal(run.failed, 0);
+  assert.deepEqual(run.records.example, oneIcon);
+  assert.match(run.summary, /変更なし/);
+});
+
+test("two consecutive failures of the remaining icon update evidence without changing the score", async () => {
+  let calls = 0;
+  const run = await refresh([app], { example: oneIcon }, async () => {
+    calls++;
+    return noIcons;
+  });
+  assert.equal(calls, 2);
+  assert.equal(run.changed, true);
+  assert.equal(run.failed, 0);
+  assert.deepEqual(run.records.example, noIcons);
+  assert.match(run.summary, /95 → 95.*根拠/);
+});
+
 test("a different destination, refused request or inconsistent downgrade never replaces a check", async () => {
   const attempts = [
     async () => ({ ...good, finalOrigin: "https://example.net" }),
