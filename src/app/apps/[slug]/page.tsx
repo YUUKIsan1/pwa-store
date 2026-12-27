@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { apps } from "@/data/apps";
 import { lastCheck } from "@/lib/directory";
 import { Guide } from "@/components/guide";
-import { Result } from "@/components/result";
+import { Result, shareUrls } from "@/components/result";
 import { BadgeEmbed } from "@/components/share-badge";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -60,7 +60,7 @@ export default async function AppDetails(props: Props) {
           <Guide />
         </div>
         <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-          <Result report={lastCheck(app)} shareUrl={app.url} />
+          <Result report={lastCheck(app)} share={shareUrls(app.url)} />
         </div>
         <BadgeEmbed app={app} />
       </div>

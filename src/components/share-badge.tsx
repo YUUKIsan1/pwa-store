@@ -68,9 +68,27 @@ function CopyButton({ value, format }: { value: string; format?: string }) {
   );
 }
 
-export function ShareLinks({ target, siteOnly }: { target: string; siteOnly: boolean }) {
+type ShareProps = { target: string; path: string; siteOnly: boolean; needsRecheck: boolean };
+
+export function ShareLinks({ target, path, siteOnly, needsRecheck }: ShareProps) {
   const origin = useOrigin();
-  const url = origin ? `${origin}/check?${new URLSearchParams({ url: target })}` : "";
+  if (needsRecheck) {
+    return (
+      <div className="mt-3">
+        <p className="text-xs leading-5 text-muted">
+          共有前に採点先のトップページを再診断してください。ページによって点数が変わることがあります。
+        </p>
+        <Link
+          href={path}
+          prefetch={false}
+          className="inline-flex min-h-11 items-center gap-1.5 font-bold text-brand hover:underline"
+        >
+          トップページを再診断して共有する <ArrowRight size={16} aria-hidden />
+        </Link>
+      </div>
+    );
+  }
+  const url = origin ? new URL(path, origin).href : "";
   const intent = new URLSearchParams({ text: "PWA 安全チェッカーの診断結果", url });
   return (
     <div className="mt-4">
@@ -87,9 +105,7 @@ export function ShareLinks({ target, siteOnly }: { target: string; siteOnly: boo
       </div>
       <p className="mt-2 text-xs leading-5 wrap-anywhere text-muted">
         リンクを開くと{siteOnly ? "採点先のトップページ" : "共有したURL"}を再診断します。
-        {!siteOnly && new URL(target).pathname !== "/" && (
-          <span className="block">共有するURL　{target}</span>
-        )}
+        {!siteOnly && <span className="block">共有するURL　{target}</span>}
       </p>
     </div>
   );

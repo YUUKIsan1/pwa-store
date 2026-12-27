@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeft, CheckCircle2, CodeXml } from "lucide-react";
 import { BadgeEmbed } from "@/components/share-badge";
 import { apps } from "@/data/apps";
+import checks from "@/data/checks.json";
 import { checkedDate, lastCheck } from "@/lib/directory";
 
 export const metadata = {
@@ -16,7 +17,22 @@ export default async function BadgesPage({
   searchParams: Promise<{ app?: string | string[] }>;
 }) {
   const { app } = await searchParams;
-  const selected = apps.find(({ slug }) => slug === app) ?? apps[0];
+  const available = apps.filter(({ slug }) => Object.hasOwn(checks, slug) && checks[slug]);
+  const selected = available.find(({ slug }) => slug === app) ?? available[0];
+
+  if (!selected) {
+    return (
+      <div className="wrap max-w-[700px] py-12">
+        <h1 className="text-2xl font-bold">Verified 安全バッジ</h1>
+        <p className="mt-4 leading-7 text-muted">
+          掲載記録を確認できないため、現在表示できるバッジがありません。
+        </p>
+        <Link href="/" className="primary mt-6 text-sm">
+          トップに戻る
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-slate-50">
@@ -42,7 +58,7 @@ export default async function BadgesPage({
           <nav aria-label="バッジを表示するアプリ">
             <h2 className="mb-3 text-sm font-bold">アプリを選択</h2>
             <div className="grid grid-cols-3 gap-2 md:grid-cols-1 md:gap-3">
-              {apps.map((entry) => {
+              {available.map((entry) => {
                 const { slug, name } = entry;
                 const active = slug === selected.slug;
                 return (

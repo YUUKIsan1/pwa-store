@@ -3,19 +3,18 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { cache, Suspense } from "react";
 import { ArrowLeft, CircleAlert, LoaderCircle } from "lucide-react";
-import { Result } from "@/components/result";
+import { Result, shareUrls } from "@/components/result";
 import { inspect } from "@/lib/check";
 import { CheckError } from "@/lib/network";
-import { publicUrl } from "@/lib/submission";
 
 type Props = { searchParams: Promise<{ url?: string | string[] }> };
 
 // Share one diagnosis between the page and its metadata within this request.
 const diagnose = cache(async (input: string | undefined) => {
-  const url = input && input.length <= 2048 ? publicUrl(input) : null;
-  if (!url) return { error: "診断には、認証情報やクエリを含まない公開URLが必要です。" };
+  const share = input && shareUrls(input, (await storeOrigin()) ?? "");
+  if (!share) return { error: "診断には、認証情報やクエリを含まない公開URLが必要です。" };
   try {
-    return { url, report: await inspect(url) };
+    return { share, report: await inspect(share.target) };
   } catch (error) {
     return { error: error instanceof CheckError ? error.message : "サイトに接続できませんでした。" };
   }
@@ -36,14 +35,12 @@ async function storeOrigin() {
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const { url } = await searchParams;
   const result = await diagnose(typeof url === "string" ? url : undefined);
-  const origin = await storeOrigin();
   const robots = { index: false, follow: false };
-  if (!result.report || !origin) return { title: "PWAの診断結果", robots };
-  const { finalOrigin, rank, score } = result.report;
+  if (!result.report || !URL.canParse(result.share.page)) return { title: "PWAの診断結果", robots };
+  const { finalOrigin, rank, score, items } = result.report;
   const title = `${new URL(finalOrigin).hostname} の診断結果`;
-  const description = `ランク${rank}・${score}点／100点。PWAの対応状況と安全性を15項目で確認できます。`;
-  const query = new URLSearchParams({ url: result.url });
-  const image = `${origin}/check/og?${query}`;
+  const description = `ランク${rank}・${score}点／100点。PWAの対応状況と安全性を${items.length}項目で確認できます。`;
+  const { page, image } = result.share;
   return {
     title,
     description,
@@ -54,7 +51,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
       siteName: "PWA Store",
       type: "website",
       locale: "ja_JP",
-      url: `${origin}/check?${query}`,
+      url: page,
       images: [{ url: image, width: 1200, height: 630, alt: `${title}　ランク${rank}・${score}点` }],
     },
     twitter: { card: "summary_large_image", title, description, images: [image] },
@@ -63,7 +60,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 
 async function Diagnosis({ input }: { input?: string }) {
   const result = await diagnose(input);
-  if (result.report) return <Result report={result.report} shareUrl={result.url} />;
+  if (result.report) return <Result report={result.report} share={result.share} />;
   return (
     <div className="surface p-6 text-center sm:p-10" role="alert">
       <CircleAlert className="mx-auto text-amber-700" size={32} aria-hidden />

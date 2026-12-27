@@ -1,12 +1,22 @@
 import { CheckCircle2, ChevronDown, CircleMinus, ShieldCheck } from "lucide-react";
 import { sameApp, type Report } from "@/lib/score";
 import { checkedDate } from "@/lib/directory";
+import { publicUrl } from "@/lib/submission";
 import { ShareLinks } from "./share-badge";
 
-type Props = { report: Report; compact?: boolean; shareUrl?: string };
+// Replay the original public request, including its path. Redirect destinations
+// can contain private information and their home pages can have different scores.
+export function shareUrls(input: string, origin = "") {
+  const target = input.length <= 2048 && publicUrl(input);
+  if (!target) return;
+  const query = new URLSearchParams({ url: target });
+  return { target, page: `${origin}/check?${query}`, image: `${origin}/check/og?${query}` };
+}
 
-export function Result({ report, compact = false, shareUrl }: Props) {
-  const target = sameApp(report) ? shareUrl : undefined;
+type Props = { report: Report; compact?: boolean; share?: ReturnType<typeof shareUrls> };
+
+export function Result({ report, compact = false, share }: Props) {
+  const links = share ?? shareUrls(report.finalOrigin);
   return (
     <section aria-label="診断結果" className="surface overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 bg-blue-50/80 px-5 py-5 sm:px-7">
@@ -43,7 +53,14 @@ export function Result({ report, compact = false, shareUrl }: Props) {
               別のサイトに転送されました。この点数は転送先の評価です。
             </p>
           )}
-          {!compact && <ShareLinks target={target ?? report.finalOrigin} siteOnly={!target} />}
+          {!compact && links && (
+            <ShareLinks
+              target={links.target}
+              path={links.page}
+              siteOnly={!share}
+              needsRecheck={!share && !sameApp(report)}
+            />
+          )}
         </div>
         <details open={!compact} className="group">
           <summary className="flex min-h-14 items-center justify-between gap-2 text-sm font-bold">

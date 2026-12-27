@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { renderToStaticMarkup } from "react-dom/server";
+import BadgesPage from "../src/app/badges/page";
 import { GET } from "../src/app/api/badge/[slug]/route";
 import { GET as getPreview } from "../src/app/check/og/route";
 import { apps } from "../src/data/apps";
@@ -57,8 +59,29 @@ test("the directory entry alone is not enough without a stored check", async () 
   try {
     Reflect.deleteProperty(checks, slug);
     assert.equal((await badge(slug)).status, 404);
+    for (const app of [slug, apps[1].slug, apps[2].slug]) {
+      const page = await BadgesPage({ searchParams: Promise.resolve({ app }) });
+      const html = renderToStaticMarkup(page);
+      const selected = app === slug ? apps[1].slug : app;
+      assert.ok(html.includes(`/api/badge/${selected}`));
+      assert.ok(!html.includes(`/badges?app=${slug}`));
+    }
   } finally {
     Object.assign(checks, { [slug]: record });
+  }
+});
+
+test("the badge guide explains when no checked apps remain and offers a way back", async () => {
+  const original = { ...checks };
+  try {
+    for (const { slug } of apps) Reflect.deleteProperty(checks, slug);
+    const page = await BadgesPage({ searchParams: Promise.resolve({}) });
+    const html = renderToStaticMarkup(page);
+    assert.match(html, /表示できるバッジがありません/);
+    assert.match(html, /href="\/(?:#directory)?"/);
+    assert.doesNotMatch(html, /\/api\/badge\/|埋め込みコード/);
+  } finally {
+    Object.assign(checks, original);
   }
 });
 
