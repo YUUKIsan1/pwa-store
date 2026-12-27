@@ -1,6 +1,6 @@
 import { Parser } from "htmlparser2";
 import { CheckError, fetchPage, InitialHttpConnectionError, parseUrl } from "./network";
-import { score, type Key, type Report } from "./score";
+import { reportFromRecord, type CheckRecord, type Key, type Observations } from "./score";
 
 type Page = Awaited<ReturnType<typeof fetchPage>>;
 type Load = (url: string, signal: AbortSignal) => Promise<Page>;
@@ -126,10 +126,18 @@ async function checkIcons(icons: unknown, manifest: URL, page: URL, probe: Probe
       return isImage(file) ? null : "画像以外または未対応の形式";
     }),
   );
-  const failures = results.filter(Boolean);
-  const summary =
-    "先頭" + results.length + "件中" + (results.length - failures.length) + "件を画像として確認しました。";
-  return { passed: failures.length === 0, evidence: summary + [...new Set(failures)].join("、") };
+  return { checked: results.length, failures: results.filter((reason) => reason !== null) };
+}
+
+function isFutureExpiry(value: string) {
+  const timestamp =
+    /^(\d{4})-(0[1-9]|1[0-2])-(\d\d)T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/i;
+  const parts = timestamp.exec(value);
+  if (!parts) return false;
+  // Check the written date before Date.parse normalizes overflow or applies a UTC offset.
+  const [, year, month, day] = parts.map(Number);
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return day >= 1 && day <= lastDay && Date.parse(value) > Date.now();
 }
 
 function validSecurityTxt(file: Page | undefined, origin: string) {
@@ -137,12 +145,7 @@ function validSecurityTxt(file: Page | undefined, origin: string) {
   const lines = file.body.split(/\r?\n/).map((line) => line.trim());
   const expires = lines.filter((line) => /^Expires:/i.test(line));
   if (expires.length !== 1) return false;
-  const date = expires[0].slice("Expires:".length).trim();
-  if (
-    !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/i.test(date) ||
-    !(Date.parse(date) > Date.now())
-  )
-    return false;
+  if (!isFutureExpiry(expires[0].slice("Expires:".length).trim())) return false;
   return lines.some((line) => {
     const contact = /^Contact:\s*(\S+)$/i.exec(line)?.[1];
     if (!contact) return false;
@@ -153,12 +156,7 @@ function validSecurityTxt(file: Page | undefined, origin: string) {
   });
 }
 
-async function manifestFields(
-  file: Page | undefined,
-  page: URL,
-  probe: Probe,
-  details: Partial<Record<Key, string>>,
-) {
+async function manifestFields(file: Page | undefined, page: URL, probe: Probe, observations: Observations) {
   const found: Key[] = [];
   if (!file) return found;
   let data;
@@ -171,8 +169,10 @@ async function manifestFields(
   found.push("manifest");
   if (typeof data.name === "string" && data.name.trim()) found.push("name");
   const icons = await checkIcons(data.icons, file.url, page, probe);
-  if (icons) details.icons = icons.evidence;
-  if (icons?.passed) found.push("icons");
+  if (icons) {
+    observations.icons = icons;
+    if (!icons.failures.length) found.push("icons");
+  }
   if (["standalone", "minimal-ui"].includes(data.display)) found.push("display");
   if (webLink(data.start_url, file.url)?.origin === page.origin) found.push("start");
   if (webLink(data.serviceworker?.src, file.url)?.origin === page.origin) found.push("worker");
@@ -212,7 +212,7 @@ function workerFile(file: Page | undefined, origin: string) {
   );
 }
 
-async function diagnose(input: string, load: Load, signal: AbortSignal): Promise<Report> {
+async function diagnose(input: string, load: Load, signal: AbortSignal): Promise<CheckRecord> {
   const target = parseUrl(input.trim());
   const isHttp = target.protocol === "http:";
   const optional = async (url: URL) => {
@@ -243,14 +243,8 @@ async function diagnose(input: string, load: Load, signal: AbortSignal): Promise
   const html = parseHtml(page);
   const found = headerFields(page);
   const { isHtml, count, trackers } = html.scripts;
-  const tracking = trackers.length
-    ? "広告・追跡に使われる配信元として " + trackers.join("、") + " を検出しました。"
-    : "確認対象の広告・追跡ドメインは未検出です。";
-  const details: Partial<Record<Key, string>> = {
-    scripts: isHtml
-      ? "外部スクリプトの参照先は" + count + "ドメイン。" + tracking
-      : "HTMLとして確認できませんでした。",
-  };
+  const observations: Observations = {};
+  if (isHtml) observations.scripts = { count, trackers };
   if (isHtml && !trackers.length) found.push("scripts");
   if (html.privacy) found.push("privacy");
   if (html.terms) found.push("terms");
@@ -266,7 +260,7 @@ async function diagnose(input: string, load: Load, signal: AbortSignal): Promise
     mixedContent
       ? []
       : optional(html.manifest ?? new URL("/manifest.json", page.url)).then((file) =>
-          manifestFields(file, page.url, optional, details),
+          manifestFields(file, page.url, optional, observations),
         ),
     html.worker ? undefined : optional(new URL("/sw.js", page.url)),
     html.worker ? undefined : optional(new URL("/service-worker.js", page.url)),
@@ -277,10 +271,21 @@ async function diagnose(input: string, load: Load, signal: AbortSignal): Promise
   if (validSecurityTxt(security, finalOrigin)) found.push("securityTxt");
   if (html.worker || workerFile(sw, page.url.origin) || workerFile(serviceWorker, page.url.origin))
     found.push("worker");
-  return { ...score(found, details), inputOrigin, finalOrigin, checkedAt: new Date().toISOString() };
+  return {
+    version: 2,
+    passed: [...new Set(found)],
+    observations,
+    inputOrigin,
+    finalOrigin,
+    checkedAt: new Date().toISOString(),
+  };
 }
 
-export async function inspect(input: string, load: Load = fetchPage, signal = AbortSignal.timeout(6000)) {
+export async function inspectRecord(
+  input: string,
+  load: Load = fetchPage,
+  signal = AbortSignal.timeout(6000),
+) {
   // DNS lookup is not abortable. Race the entire check and abort active sockets at the same deadline.
   const timeout = new Promise<never>((_, reject) => {
     const expire = () =>
@@ -289,4 +294,8 @@ export async function inspect(input: string, load: Load = fetchPage, signal = Ab
     else signal.addEventListener("abort", expire, { once: true });
   });
   return Promise.race([diagnose(input, load, signal), timeout]);
+}
+
+export async function inspect(input: string, load?: Load, signal?: AbortSignal) {
+  return reportFromRecord(await inspectRecord(input, load, signal));
 }

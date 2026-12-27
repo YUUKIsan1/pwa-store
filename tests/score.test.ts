@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { score, rank, rules } from "../src/lib/score";
+import checks from "../src/data/checks.json";
+import { apps } from "../src/data/apps";
+import { lastCheck } from "../src/lib/directory";
+import { score, rank, rules, reportFromRecord } from "../src/lib/score";
 
 test("weights sum to 100 and unknown or missing items earn no points", () => {
   const full = score(Object.keys(rules));
@@ -37,19 +40,44 @@ test("live diagnostics remain out of 100 with a small weight for security.txt", 
   assert.equal(score(["scripts"]).score, 2);
 });
 
-test("existing snapshots do not invent new checks or claim an icon was downloaded", () => {
-  const historic = score(["https", "hsts", "manifest", "icons"]);
+const sample = {
+  checkedAt: "2026-12-27T05:51:57.931Z",
+  inputOrigin: "https://example.test",
+  finalOrigin: "https://example.test",
+};
+
+test("unversioned records keep 15 items and the original CSP weight even if CSP passed", () => {
+  const historic = reportFromRecord({ ...sample, passed: ["https", "hsts", "manifest", "icons"] });
   assert.equal(historic.score, 35);
   assert.equal(historic.items.length, 15);
   assert.match(historic.items.find((i) => i.id === "icons")!.evidence, /参照先/);
+  const withCsp = reportFromRecord({ ...sample, passed: ["csp"] });
+  assert.equal(withCsp.score, 10);
+  assert.equal(withCsp.items.length, 15);
+  for (const app of apps) {
+    const record = checks[app.slug];
+    const report = reportFromRecord(record);
+    assert.equal(report.items.length, "version" in record ? 17 : 15);
+    assert.equal(
+      report.items.reduce((sum, item) => sum + item.points, 0),
+      100,
+    );
+    assert.deepEqual(lastCheck(app), report);
+  }
 });
 
-test("the refresh format reproduces each score from just the passed IDs", () => {
+test("a versioned record preserves 17 items independently of which checks passed", () => {
   for (const flags of [[], ["csp"], ["scripts"], ["securityTxt"], ["csp", "scripts", "securityTxt"]]) {
-    const report = score(["https", ...flags], {});
-    const saved = report.items.filter((item) => item.passed).map((item) => item.id);
+    const passed = ["https", ...flags];
+    const observations = {
+      scripts: { count: 1, trackers: flags.includes("scripts") ? [] : ["doubleclick.net"] },
+    };
+    const report = reportFromRecord({ ...sample, version: 2, passed, observations });
     assert.equal(report.items.length, 17);
-    assert.equal(score(saved).score, report.score);
-    assert.equal(score(saved).rank, report.rank);
+    assert.equal(report.items.find((i) => i.id === "csp")?.points, 6);
+    assert.equal(score(passed).score, report.score);
+    assert.equal(score(passed).rank, report.rank);
   }
+  assert.throws(() => reportFromRecord({ ...sample, version: 3, passed: [] }));
+  assert.throws(() => reportFromRecord({ ...sample, version: 2, passed: [] }));
 });

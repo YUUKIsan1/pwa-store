@@ -285,3 +285,58 @@ test("the diagnosis deadline cancels pending icon and security.txt probes", asyn
   assert.equal(pending.length, 2);
   assert.ok(pending.every((signal) => signal.aborted));
 });
+
+test("security.txt rejects impossible calendar dates before interpreting the time zone", async () => {
+  for (const [expiry, valid] of [
+    ["2099-02-31T12:00:00Z", false],
+    ["2099-02-29T00:00:00+09:00", false],
+    ["2100-02-29T12:00:00Z", false],
+    ["2099-04-31T12:00:00Z", false],
+    ["2099-01-01T24:00:00Z", false],
+    ["2099-01-01T23:59:59+24:00", false],
+    ["2099-02-28T23:59:59-04:00", true],
+    ["2096-02-29T00:01:00.125+09:00", true],
+    ["2400-02-29T12:00:00Z", true],
+    ["2099-04-30T23:59:59Z", true],
+  ] as const) {
+    const report = await inspect(page.href, async (url) =>
+      url.endsWith("/.well-known/security.txt")
+        ? resource(url, "Contact: mailto:security@example.com\nExpires: " + expiry, "text/plain")
+        : resource(url, "<html></html>"),
+    );
+    assert.equal(report.items.find((item) => item.id === "securityTxt")?.passed, valid, expiry);
+  }
+});
+
+test("monthly JSON preserves all 17 items when CSP, scripts and security.txt fail together", async () => {
+  const { inspectRecord } = await import("../src/lib/check");
+  const { reportFromRecord } = await import("../src/lib/score");
+  const url = "https://example.test/notes?key=PRIVATE";
+  const load = async (href: string) => {
+    if (href === url)
+      return resource(href, '<script src="https://ad.doubleclick.net/pixel.js?key=PRIVATE"></script>');
+    if (href.endsWith("/manifest.json"))
+      return resource(
+        href,
+        JSON.stringify({ icons: [{ src: "/logo.svg" }, { src: "/missing" }] }),
+        "application/json",
+      );
+    if (href.endsWith("/logo.svg")) return resource(href, "<svg/>", "image/svg+xml");
+    throw new Error("not found");
+  };
+  const live = await inspect(url, load);
+  assert.equal(live.score, 20);
+  assert.equal(live.items.length, 17);
+  const json = JSON.stringify(await inspectRecord(url, load));
+  assert.doesNotMatch(json, /PRIVATE|pixel\.js|\/logo|\/missing|ad\.doubleclick|<script/);
+  const record = JSON.parse(json);
+  assert.equal(record.version, 2);
+  assert.deepEqual(record.passed, ["https", "manifest"]);
+  const restored = reportFromRecord(record);
+  assert.equal(restored.score, 20);
+  assert.equal(restored.rank, live.rank);
+  assert.deepEqual(restored.items, live.items);
+  assert.match(restored.items.find((item) => item.id === "scripts")!.evidence, /1ドメイン.*doubleclick\.net/);
+  assert.match(restored.items.find((item) => item.id === "icons")!.evidence, /2件中1件.*取得失敗/);
+  assert.equal(restored.items.find((item) => item.id === "securityTxt")?.passed, false);
+});
