@@ -1,0 +1,5 @@
+Contact: https://github.com/YUUKIsan1/pwa-store/security
+# 非公開報告ができない場合、公開Issueでは連絡方法だけを尋ねてください。脆弱性の詳細は書かないでください。
+# https://github.com/YUUKIsan1/pwa-store/issues/new?title=Private%20security%20contact%20request
+Expires: 2027-12-01T00:00:00Z
+Preferred-Languages: ja, en
