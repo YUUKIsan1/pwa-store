@@ -20,6 +20,14 @@ export function parseBookmarks(raw: string | null): Set<string> {
   return new Set();
 }
 
+export function toggleBookmark(shown: ReadonlySet<string>, latest: string | null, slug: App["slug"]) {
+  // クリック時の表示で保存・解除を決め、ほかのアプリには別タブでの変更を反映する。
+  const next = latest === null ? new Set(shown) : parseBookmarks(latest);
+  if (shown.has(slug)) next.delete(slug);
+  else next.add(slug);
+  return next;
+}
+
 function readBookmarks() {
   try {
     return window.localStorage.getItem(key) ?? "[]";
@@ -46,12 +54,9 @@ export function useBookmarks() {
   const saved = temporary ?? parseBookmarks(raw);
 
   function toggle(slug: App["slug"]) {
-    const latest = readBookmarks();
-    const useMemory = temporary !== null || latest === null;
-    const next = useMemory ? new Set(saved) : parseBookmarks(latest);
-    if (next.has(slug)) next.delete(slug);
-    else next.add(slug);
-    if (useMemory) {
+    const latest = temporary === null ? readBookmarks() : null;
+    const next = toggleBookmark(saved, latest, slug);
+    if (latest === null) {
       setTemporary(next);
       return;
     }

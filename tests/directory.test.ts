@@ -5,7 +5,7 @@ import { apps, categories, featuredSlug } from "../src/data/apps";
 import checks from "../src/data/checks.json";
 import { filterApps, lastCheck } from "../src/lib/directory";
 import { rules } from "../src/lib/score";
-import { parseBookmarks } from "../src/components/use-bookmarks";
+import { parseBookmarks, toggleBookmark } from "../src/components/use-bookmarks";
 
 test("each listed app has a unique HTTPS URL, icon and matching current diagnostic", () => {
   assert.ok(apps.length >= 8 && apps.length <= 10);
@@ -91,4 +91,22 @@ test("bookmarks ignore malformed data, unknown slugs and duplicates", () => {
   }
   const raw = JSON.stringify(["renote", "__proto__", {}, "renote", "squoosh", "removed"]);
   assert.deepEqual(parseBookmarks(raw), new Set(["renote", "squoosh"]));
+});
+
+test("search accepts the displayed hashtag, full-width input and getting-started text", () => {
+  const search = (term: string) => filterApps({ term }).map((app) => app.slug);
+  assert.deepEqual(search("#PSD"), ["photopea"]);
+  assert.deepEqual(search("ＳＶＧ　＃圧縮"), ["svgomg"]);
+  assert.deepEqual(search("デバイス"), ["drawio"]);
+  assert.deepEqual(search("#画像編集"), []);
+});
+
+test("a delayed storage event cannot invert the requested bookmark action", () => {
+  const shown = new Set(["renote"]);
+  const updated = '["squoosh","drawio"]';
+  assert.deepEqual(toggleBookmark(shown, updated, "renote"), new Set(["squoosh", "drawio"]));
+  assert.deepEqual(toggleBookmark(shown, updated, "drawio"), new Set(["squoosh", "drawio"]));
+  assert.deepEqual(toggleBookmark(shown, updated, "devdocs"), new Set(["squoosh", "drawio", "devdocs"]));
+  assert.deepEqual(toggleBookmark(shown, null, "squoosh"), new Set(["renote", "squoosh"]));
+  assert.deepEqual(shown, new Set(["renote"]));
 });

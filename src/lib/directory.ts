@@ -43,7 +43,10 @@ export function filterApps({
     .filter((app) => {
       if (saved && !saved.has(app.slug)) return false;
       if (category !== "すべて" && category !== app.category) return false;
-      const text = normalize([app.name, app.description, app.category, app.url, ...app.tags].join(" "));
+      const tags = app.tags.map((tag) => `#${tag}`);
+      const text = normalize(
+        [app.name, app.description, app.category, app.url, app.gettingStarted, ...tags].join(" "),
+      );
       return words.every((word) => text.includes(word));
     })
     .map((app) => {

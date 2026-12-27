@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -24,7 +24,7 @@ type CardProps = {
   app: ReturnType<typeof filterApps>[number];
   wide: boolean;
   saved: boolean;
-  onSave: () => void;
+  onSave: (keyboard: boolean) => void;
 };
 
 function Card({ app, wide, saved, onSave }: CardProps) {
@@ -93,10 +93,11 @@ function Card({ app, wide, saved, onSave }: CardProps) {
         </div>
       </Link>
       <button
+        id={`bookmark-${app.slug}`}
         type="button"
         aria-pressed={saved}
         aria-label={`${app.name}${saved ? "の保存を解除" : "を保存"}`}
-        onClick={onSave}
+        onClick={(event) => onSave(event.detail === 0)}
         className={`absolute top-4 right-4 flex min-h-11 min-w-20 items-center justify-center gap-1 rounded-xl border border-line bg-white px-2 text-[13px] font-bold text-muted transition hover:border-blue-300 aria-pressed:border-blue-200 aria-pressed:bg-blue-50 aria-pressed:text-brand ${wide ? "md:top-7 md:right-7" : ""}`}
       >
         <Bookmark size={17} aria-hidden fill={saved ? "currentColor" : "none"} />
@@ -118,6 +119,14 @@ export function Directory() {
   const library = tab === "保存済み";
   const emptyLibrary = library && saved.size === 0;
   const results = filterApps({ term, category, rank, order, saved: library ? saved : undefined });
+  const removedIndex = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    if (removedIndex.current === null) return;
+    const next = results[removedIndex.current] ?? results.at(-1);
+    removedIndex.current = null;
+    document.getElementById(next ? `bookmark-${next.slug}` : "library-reset")?.focus();
+  }, [results]);
 
   function clearFilters() {
     setTerm("");
@@ -238,13 +247,16 @@ export function Directory() {
           library && <p className="mb-4 text-sm text-muted">マイライブラリはこのブラウザに保存されます。</p>
         )}
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {results.map((app) => (
+          {results.map((app, index) => (
             <Card
               key={app.slug}
               app={app}
               saved={saved.has(app.slug)}
               wide={app.slug === featuredSlug && order === "recommended"}
-              onSave={() => toggle(app.slug)}
+              onSave={(keyboard) => {
+                if (library && keyboard) removedIndex.current = index;
+                toggle(app.slug);
+              }}
             />
           ))}
         </div>
@@ -264,10 +276,12 @@ export function Directory() {
               </p>
             )}
             <button
+              id="library-reset"
               type="button"
               onClick={() => {
                 clearFilters();
                 if (emptyLibrary) setTab("すべて");
+                document.getElementById(`library-tab-${emptyLibrary ? 0 : tabs.indexOf(tab)}`)?.focus();
               }}
               className="mt-2 min-h-11 text-sm font-bold text-brand"
             >
