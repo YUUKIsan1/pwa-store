@@ -29,7 +29,7 @@ export function Checker() {
             </h1>
             <p className="mx-auto mt-3 max-w-[28em] text-balance text-sm leading-7 font-medium text-[#425575] sm:text-base md:mx-0 md:mt-4 md:max-w-none md:text-[clamp(14px,1.28vw,17px)]">
               <span className="inline-block">Webアプリの安全性とPWA対応状況を、</span>
-              <span className="inline-block">15項目で自動診断します。</span>
+              <span className="inline-block">17項目で自動診断します。</span>
             </p>
             <form
               onSubmit={(e) => {

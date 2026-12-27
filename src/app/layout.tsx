@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { Plus } from "lucide-react";
+import { ServiceWorkerRegistration } from "@/components/sw-register";
 import mark from "./icon.svg";
 import "./globals.css";
 
@@ -15,6 +16,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ja">
       <body className="flex min-h-dvh flex-col">
+        <ServiceWorkerRegistration />
         <header className="border-b border-line bg-white">
           <div className="wrap flex h-16 items-center justify-between md:h-[76px]">
             <Link
