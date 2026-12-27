@@ -1,8 +1,12 @@
 import { CheckCircle2, ChevronDown, CircleMinus, ShieldCheck } from "lucide-react";
 import { sameApp, type Report } from "@/lib/score";
 import { checkedDate } from "@/lib/directory";
+import { ShareLinks } from "./share-badge";
 
-export function Result({ report, compact = false }: { report: Report; compact?: boolean }) {
+type Props = { report: Report; compact?: boolean; shareUrl?: string };
+
+export function Result({ report, compact = false, shareUrl }: Props) {
+  const target = sameApp(report) ? shareUrl : undefined;
   return (
     <section aria-label="診断結果" className="surface overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 bg-blue-50/80 px-5 py-5 sm:px-7">
@@ -39,6 +43,7 @@ export function Result({ report, compact = false }: { report: Report; compact?: 
               別のサイトに転送されました。この点数は転送先の評価です。
             </p>
           )}
+          {!compact && <ShareLinks target={target ?? report.finalOrigin} siteOnly={!target} />}
         </div>
         <details open={!compact} className="group">
           <summary className="flex min-h-14 items-center justify-between gap-2 text-sm font-bold">
