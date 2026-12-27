@@ -128,7 +128,9 @@ async function diagnose(input: string, load: Load, signal: AbortSignal): Promise
     if (!isHttp || error instanceof CheckError) throw error;
     page = await load(secure.href, signal);
   }
-  if (page.url.protocol === "http:") page = (await optional(secure)) ?? page;
+  if (isHttp && page.url.origin === target.origin) {
+    page = (await optional(secure)) ?? page;
+  }
   const html = parseHtml(page);
   const found = headerFields(page);
   if (html.privacy) found.push("privacy");

@@ -1,10 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { inspect } from "../src/lib/check";
-import { fetchPage } from "../src/lib/network";
+import { fetchPage, type Transport } from "../src/lib/network";
+import { sameApp } from "../src/lib/score";
+import { issueURL } from "../src/lib/submission";
+
+const app = { name: "Notes", category: "生産性・ノート", description: "メモを整理" };
 
 function page(url: string, body = "") {
   return { url: new URL(url), body, headers: {}, status: 200 };
+}
+
+function withTransport(send: Transport) {
+  return (url: string, signal: AbortSignal) => fetchPage(url, signal, async () => ["1.1.1.1"], send);
 }
 
 test("report identifies the final document, not the input, a probe, or a manifest destination", async () => {
@@ -21,13 +29,62 @@ test("report identifies the final document, not the input, a probe, or a manifes
   assert.equal(result.items.find((i) => i.id === "redirect")?.passed, false);
 });
 
+test("a cross-host HTTP redirect keeps the actual landing page even when the source also serves HTTPS", async () => {
+  const input = "http://source.test/app";
+  const destination = "http://other.test/notes";
+  const alternative = "https://source.test/app";
+  const requested: string[] = [];
+  const send: Transport = async ({ url }) => {
+    requested.push(url.href);
+    switch (url.href) {
+      case input:
+        return { status: 302, headers: { location: destination }, body: "" };
+      case destination:
+        return { status: 200, headers: {}, body: '<a href="/terms">利用規約</a>' };
+      case alternative:
+        return { status: 200, headers: { "strict-transport-security": "max-age=3600" }, body: "" };
+      default:
+        return { status: 404, headers: {}, body: "" };
+    }
+  };
+  const result = await inspect(input, withTransport(send));
+  assert.equal(result.inputOrigin, "http://source.test");
+  assert.equal(result.finalOrigin, "http://other.test");
+  assert.equal(sameApp(result), false);
+  assert.equal(issueURL({ ...app, url: input }, result), null);
+  assert.equal(issueURL({ ...app, url: destination }, result), null);
+  assert.ok(!requested.includes(alternative));
+  assert.deepEqual(
+    result.items.filter((item) => item.passed).map((item) => item.id),
+    ["terms"],
+  );
+
+  const fresh = await inspect(destination, withTransport(send));
+  assert.ok(sameApp(fresh));
+  assert.ok(issueURL({ ...app, url: destination }, fresh));
+});
+
 test("ordinary same-host HTTP upgrade earns redirect credit", async () => {
-  const result = await inspect("http://example.com/start", async (url) =>
-    page(url.replace("http:", "https:")),
+  const input = "http://example.com/start";
+  const result = await inspect(
+    input,
+    withTransport(async ({ url }) => {
+      if (url.href === input)
+        return { status: 302, headers: { location: "https://example.com/start" }, body: "" };
+      return { status: 200, headers: {}, body: "" };
+    }),
   );
   assert.equal(result.inputOrigin, "http://example.com");
   assert.equal(result.finalOrigin, "https://example.com");
   assert.ok(result.items.find((i) => i.id === "redirect")?.passed);
+  assert.ok(sameApp(result));
+  assert.ok(issueURL({ ...app, url: input }, result));
+});
+
+test("a same-origin HTTP response can still discover HTTPS without earning redirect credit", async () => {
+  const result = await inspect("http://example.com/start", async (url) => page(url));
+  assert.equal(result.finalOrigin, "https://example.com");
+  assert.equal(result.items.find((i) => i.id === "redirect")?.passed, false);
 });
 
 test("an unrelated HTTP probe landing cannot earn HTTPS redirect points", async () => {
