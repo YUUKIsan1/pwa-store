@@ -1,5 +1,5 @@
 import { Parser } from "htmlparser2";
-import { CheckError, fetchPage, parseUrl } from "./network";
+import { CheckError, fetchPage, InitialHttpConnectionError, parseUrl } from "./network";
 import { score, type Key, type Report } from "./score";
 
 type Page = Awaited<ReturnType<typeof fetchPage>>;
@@ -125,7 +125,8 @@ async function diagnose(input: string, load: Load, signal: AbortSignal): Promise
     page = await load(target.href, signal);
     redirected = isHttp && page.url.origin === secure.origin;
   } catch (error) {
-    if (!isHttp || error instanceof CheckError) throw error;
+    if (!isHttp || !(error instanceof InitialHttpConnectionError)) throw error;
+    signal.throwIfAborted();
     page = await load(secure.href, signal);
   }
   if (isHttp && page.url.origin === target.origin) {

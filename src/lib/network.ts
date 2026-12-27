@@ -13,8 +13,15 @@ export class CheckError extends Error {
   }
 }
 
+export class InitialHttpConnectionError extends CheckError {
+  constructor() {
+    super(502, "HTTPで接続できませんでした。");
+  }
+}
+
 const invalid = () => new CheckError(400, "公開されている HTTP または HTTPS のURLを入力してください。");
 const tooLarge = () => new CheckError(413, "ページのサイズが1MBを超えています。");
+const unavailable = () => new CheckError(502, "ページを取得できませんでした。URLをご確認ください。");
 const resolveDNS = async (host: string) =>
   (await lookup(host, { all: true })).map((record) => record.address);
 
@@ -110,15 +117,33 @@ export async function fetchPage(input: string, signal: AbortSignal, resolve = re
   let next = input;
   for (let hop = 0; hop <= 3; hop++) {
     signal.throwIfAborted();
-    const target = await resolveTarget(next, resolve);
-    signal.throwIfAborted();
-    const response = await send(target, signal);
+    let target;
+    let response;
+    try {
+      target = await resolveTarget(next, resolve);
+      signal.throwIfAborted();
+      response = await send(target, signal);
+    } catch (error) {
+      signal.throwIfAborted();
+      if (error instanceof CheckError) throw error;
+      // Only a failed TCP connect on the first HTTP request permits an HTTPS retry.
+      if (
+        hop === 0 &&
+        target?.url.protocol === "http:" &&
+        error instanceof Error &&
+        "syscall" in error &&
+        error.syscall === "connect"
+      ) {
+        throw new InitialHttpConnectionError();
+      }
+      throw unavailable();
+    }
     const { status, headers } = response;
     if (![301, 302, 303, 307, 308].includes(status) || !headers.location) {
-      if (status < 200 || status >= 300)
-        throw new CheckError(502, "ページを取得できませんでした。URLをご確認ください。");
+      if (status < 200 || status >= 300) throw unavailable();
       return { ...response, url: target.url };
     }
+    if (!URL.canParse(headers.location, target.url)) throw unavailable();
     const dest = new URL(headers.location, target.url);
     if (target.url.protocol === "https:" && dest.protocol !== "https:") throw invalid();
     next = dest.href;

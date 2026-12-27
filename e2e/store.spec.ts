@@ -114,3 +114,28 @@ test("a different origin requires a new public URL and a fresh diagnosis", async
   expect(link.href).not.toContain("old.test");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test("a failed check after editing the URL leaves no score or issue link and allows retry", async ({
+  page,
+}) => {
+  await application(page, "https://example.test/app");
+  await submit(page).click();
+  await expect(issue(page)).toBeVisible();
+
+  await page.getByLabel("アプリのURL").fill("http://source.test/app");
+  await page.route(
+    "**/api/check",
+    (route) => route.fulfill({ status: 502, json: { error: "ページを取得できませんでした。" } }),
+    { times: 1 },
+  );
+  await submit(page).click();
+  const error = page.locator("form").getByRole("alert");
+  await expect(error).toBeVisible();
+  await expect(error).toContainText("ページを取得できませんでした。");
+  await expect(page.getByRole("region", { name: "診断結果" })).toHaveCount(0);
+  await expect(issue(page)).toHaveCount(0);
+  await expect(submit(page)).toBeEnabled();
+  await submit(page).click();
+  await expect(issue(page)).toBeVisible();
+  await expect(error).toHaveCount(0);
+});

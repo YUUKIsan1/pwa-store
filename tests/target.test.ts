@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { inspect } from "../src/lib/check";
-import { fetchPage, type Transport } from "../src/lib/network";
+import { CheckError, fetchPage, type Transport } from "../src/lib/network";
 import { sameApp } from "../src/lib/score";
 import { issueURL } from "../src/lib/submission";
 
@@ -62,6 +62,60 @@ test("a cross-host HTTP redirect keeps the actual landing page even when the sou
   const fresh = await inspect(destination, withTransport(send));
   assert.ok(sameApp(fresh));
   assert.ok(issueURL({ ...app, url: destination }, fresh));
+});
+
+for (const failure of ["DNS", "connection refused", "second redirect", "404"] as const) {
+  test(`a failed redirect (${failure}) cannot substitute the source's HTTPS page`, async () => {
+    const input = "http://source.test/app";
+    const intermediate = "http://source.test/next";
+    const destination = "http://other.test/notes";
+    const requested: string[] = [];
+    const resolved: string[] = [];
+    const resolve = async (host: string) => {
+      resolved.push(host);
+      if (host === "other.test" && failure === "DNS") throw new Error("getaddrinfo ENOTFOUND other.test");
+      return ["1.1.1.1"];
+    };
+    const send: Transport = async ({ url }) => {
+      requested.push(url.href);
+      if (url.href === input || url.href === intermediate) {
+        const location = url.href === input && failure === "second redirect" ? intermediate : destination;
+        return { status: 302, headers: { location }, body: "" };
+      }
+      if (url.href === destination) {
+        if (failure === "404") return { status: 404, headers: {}, body: "" };
+        throw Object.assign(new Error("connect ECONNREFUSED other.test"), {
+          syscall: "connect",
+          code: "ECONNREFUSED",
+        });
+      }
+      // The source HTTPS site would succeed if the checker retried it.
+      return { status: 200, headers: { "strict-transport-security": "max-age=3600" }, body: "" };
+    };
+    await assert.rejects(
+      inspect(input, (url, signal) => fetchPage(url, signal, resolve, send)),
+      (error) => error instanceof CheckError && error.status === 502 && !error.message.includes("other.test"),
+    );
+    const expected = failure === "second redirect" ? [input, intermediate] : [input];
+    assert.deepEqual(resolved, [...expected.map(() => "source.test"), "other.test"]);
+    assert.deepEqual(requested, failure === "DNS" ? expected : [...expected, destination]);
+  });
+}
+
+test("a broken response or malformed redirect is not a failed initial connection", async () => {
+  for (const failure of ["read", "location"]) {
+    const input = "http://source.test/app";
+    const requested: string[] = [];
+    const send: Transport = async ({ url }) => {
+      requested.push(url.href);
+      if (url.href !== input) return { status: 200, headers: {}, body: "" };
+      if (failure === "read")
+        throw Object.assign(new Error("reset"), { syscall: "read", code: "ECONNRESET" });
+      return { status: 302, headers: { location: "http://[" }, body: "" };
+    };
+    await assert.rejects(inspect(input, withTransport(send)), { status: 502 });
+    assert.deepEqual(requested, [input]);
+  }
 });
 
 test("ordinary same-host HTTP upgrade earns redirect credit", async () => {

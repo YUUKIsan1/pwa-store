@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { inspect } from "../src/lib/check";
+import { fetchPage, type Transport } from "../src/lib/network";
 import { POST } from "../src/app/api/check/route";
 
 const page = new URL("https://example.com/");
@@ -71,15 +72,21 @@ test("malformed input, unexpected fields, oversized input and internal destinati
 });
 
 test("retains HTTPS support if the HTTP endpoint is unavailable and does not reward wildcard framing", async () => {
-  const result = await inspect("http://example.com/", async (url) => {
-    if (url.startsWith("http:")) throw new Error("unreachable");
+  const requested: string[] = [];
+  const send: Transport = async ({ url }) => {
+    requested.push(url.href);
+    if (url.protocol === "http:")
+      throw Object.assign(new Error("unreachable"), { syscall: "connect", code: "ECONNREFUSED" });
     return {
       status: 200,
-      url: new URL(url),
       body: "<html></html>",
       headers: { "content-security-policy": "frame-ancestors 'self' *" },
     };
-  });
+  };
+  const result = await inspect("http://example.com/", (url, signal) =>
+    fetchPage(url, signal, async () => ["1.1.1.1"], send),
+  );
+  assert.deepEqual(requested.slice(0, 2), ["http://example.com/", "https://example.com/"]);
   assert.deepEqual(
     result.items.filter((i) => i.passed).map((i) => i.id),
     ["https", "csp"],
