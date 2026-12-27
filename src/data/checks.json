@@ -1,0 +1,51 @@
+{
+  "renote": {
+    "checkedAt": "2026-12-27T05:28:21.062Z",
+    "passed": [
+      "https",
+      "redirect",
+      "hsts",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start",
+      "nosniff",
+      "referrer",
+      "frame",
+      "privacy",
+      "terms"
+    ]
+  },
+  "squoosh": {
+    "checkedAt": "2026-12-27T05:28:21.059Z",
+    "passed": [
+      "https",
+      "redirect",
+      "hsts",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start",
+      "worker",
+      "privacy"
+    ]
+  },
+  "excalidraw": {
+    "checkedAt": "2026-12-27T05:28:19.805Z",
+    "passed": [
+      "https",
+      "redirect",
+      "hsts",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start",
+      "worker",
+      "nosniff",
+      "referrer"
+    ]
+  }
+}
