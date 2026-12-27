@@ -16,6 +16,7 @@ export function shareUrls(input: string, origin = "") {
 type Props = { report: Report; compact?: boolean; share?: ReturnType<typeof shareUrls> };
 
 export function Result({ report, compact = false, share }: Props) {
+  // An origin alone cannot tell us whether the checked path was the home page.
   const links = share ?? shareUrls(report.finalOrigin);
   return (
     <section aria-label="診断結果" className="surface overflow-hidden">
@@ -53,14 +54,7 @@ export function Result({ report, compact = false, share }: Props) {
               別のサイトに転送されました。この点数は転送先の評価です。
             </p>
           )}
-          {!compact && links && (
-            <ShareLinks
-              target={links.target}
-              path={links.page}
-              siteOnly={!share}
-              needsRecheck={!share && !sameApp(report)}
-            />
-          )}
+          {!compact && links && <ShareLinks target={links.target} path={links.page} needsRecheck={!share} />}
         </div>
         <details open={!compact} className="group">
           <summary className="flex min-h-14 items-center justify-between gap-2 text-sm font-bold">

@@ -12,21 +12,34 @@ import { score as calculateScore } from "../src/lib/score";
 const source = "https://source.test/public/app";
 const destination = "https://destination.test/private?key=hidden";
 
-// Browser routing cannot intercept the server-side diagnosis. Run the production
-// build on a separate loopback port and simulate only the checker's network I/O.
+// Next.js shares its production renderer across requests in one worker.
+let app: ReturnType<typeof next>;
+test.beforeAll(async () => {
+  app = next({ dev: false, hostname: "127.0.0.1" });
+  await app.prepare();
+});
+test.afterAll(async () => {
+  await app.close();
+});
+
+// Browser routing cannot intercept the server-side diagnosis. Isolate the
+// loopback listener, simulated responses and request log for each test.
 async function withSites(run: (origin: string, requests: string[]) => Promise<void>) {
   const requests: string[] = [];
-  const app = next({ dev: false, hostname: "127.0.0.1" });
-  await app.prepare();
   const server = http.createServer(app.getRequestHandler());
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("Test server did not start");
   const get = (url: URL, _options: unknown, respond: (response: Readable) => void) => {
     requests.push(url.href);
-    const redirected = url.href === source;
-    const scored = url.href === destination;
-    const home = url.href === "https://destination.test/";
+    const location =
+      url.href === source
+        ? destination
+        : url.href === "https://redirect.test/"
+          ? "https://destination.test/"
+          : undefined;
+    const scored = url.href === destination || url.pathname === "/app";
+    const home = url.href === "https://destination.test/" || url.href === "https://different.test/";
     const body = scored ? '<html><a href="/privacy">Privacy</a></html>' : "<html></html>";
     const headers = scored
       ? {
@@ -34,12 +47,12 @@ async function withSites(run: (origin: string, requests: string[]) => Promise<vo
           "strict-transport-security": "max-age=3600",
           "x-frame-options": "DENY",
         }
-      : redirected
-        ? { location: destination }
+      : location
+        ? { location }
         : {};
     respond(
       Object.assign(Readable.from([Buffer.from(body)]), {
-        statusCode: redirected ? 302 : scored || home ? 200 : 404,
+        statusCode: location ? 302 : scored || home ? 200 : 404,
         headers,
       }),
     );
@@ -53,7 +66,6 @@ async function withSites(run: (origin: string, requests: string[]) => Promise<vo
   } finally {
     mock.restoreAll();
     server.close();
-    await app.close();
   }
 }
 
@@ -150,6 +162,66 @@ test("copy, X and OGP replay the same public path across a redirect", async ({ p
     expect(new URL(homeIntent!).searchParams.get("url")).toBe(homeLink);
   });
 });
+
+for (const { input, status, finalOrigin } of [
+  {
+    input: "https://different.test/app?key=hidden#private",
+    status: 200,
+    finalOrigin: "https://different.test",
+  },
+  { input: "https://redirect.test/app", status: 302, finalOrigin: "https://destination.test" },
+  { input: "https://missing.test/app", status: 404, finalOrigin: null },
+]) {
+  test(`a same-site /app result requires a separate check before sharing / (${status})`, async ({ page }) => {
+    await clipboard(page);
+    await withSites(async (origin, requests) => {
+      const root = new URL("/", input).href;
+      const query = new URLSearchParams({ url: root });
+      const link = `${origin}/check?${query}`;
+      await page.goto(origin);
+      await page.getByLabel("診断するURL").fill(input);
+      await page.getByRole("button", { name: "チェックする" }).click();
+      const report = page.getByRole("region", { name: "診断結果" });
+      const copy = page.getByRole("button", { name: "結果リンクをコピー" });
+      const x = page.getByRole("link", { name: "X でシェア" });
+      const original = calculateScore(["https", "hsts", "frame", "privacy", "scripts"]);
+      await expect(report.locator("b").first()).toHaveText(String(original.score));
+      await expect(report).toContainText(new URL(input).origin);
+      await expect(copy).toHaveCount(0);
+      await expect(x).toHaveCount(0);
+      const recheck = report.getByRole("link", { name: "トップページを再診断して共有する" });
+      await expect(recheck).toHaveAttribute("href", `/check?${query}`);
+      expect(requests).not.toContain(root);
+      await recheck.click();
+      await expect(page).toHaveURL(link);
+      if (!finalOrigin) {
+        await expect(page.getByRole("heading", { name: "診断できませんでした" })).toBeVisible();
+        await expect(report).toHaveCount(0);
+        await expect(copy).toHaveCount(0);
+        await expect(x).toHaveCount(0);
+        await expect(page.locator('meta[property="og:image"]')).toHaveCount(0);
+        return;
+      }
+      const checked = calculateScore(["https", "scripts"]);
+      expect(checked.score).not.toBe(original.score);
+      await expect(report.locator("b").first()).toHaveText(String(checked.score));
+      await expect(report).toContainText(finalOrigin);
+      await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", link);
+      await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+        "content",
+        `${origin}/check/og?${query}`,
+      );
+      await expect(page.locator('meta[property="og:description"]')).toHaveAttribute(
+        "content",
+        new RegExp(`${checked.score}点`),
+      );
+      await copy.click();
+      await expect(report.getByText("コピーしました")).toBeVisible();
+      expect(await page.evaluate(() => sessionStorage.getItem("copied"))).toBe(link);
+      expect(new URL((await x.getAttribute("href"))!).searchParams.get("url")).toBe(link);
+    });
+  });
+}
 
 test("switching apps updates the badge, both snippets and detail links", async ({ page, baseURL }) => {
   await clipboard(page);

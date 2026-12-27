@@ -68,15 +68,16 @@ function CopyButton({ value, format }: { value: string; format?: string }) {
   );
 }
 
-type ShareProps = { target: string; path: string; siteOnly: boolean; needsRecheck: boolean };
+type ShareProps = { target: string; path: string; needsRecheck: boolean };
 
-export function ShareLinks({ target, path, siteOnly, needsRecheck }: ShareProps) {
+export function ShareLinks({ target, path, needsRecheck }: ShareProps) {
   const origin = useOrigin();
   if (needsRecheck) {
     return (
       <div className="mt-3">
         <p className="text-xs leading-5 text-muted">
-          共有前に採点先のトップページを再診断してください。ページによって点数が変わることがあります。
+          共有前にトップページを再診断して、採点先と点数を確認してください。
+          <span className="block wrap-anywhere">再診断するURL　{target}</span>
         </p>
         <Link
           href={path}
@@ -104,8 +105,8 @@ export function ShareLinks({ target, path, siteOnly, needsRecheck }: ShareProps)
         </a>
       </div>
       <p className="mt-2 text-xs leading-5 wrap-anywhere text-muted">
-        リンクを開くと{siteOnly ? "採点先のトップページ" : "共有したURL"}を再診断します。
-        {!siteOnly && <span className="block">共有するURL　{target}</span>}
+        リンクを開くと共有したURLを再診断します。
+        <span className="block">共有するURL　{target}</span>
       </p>
     </div>
   );
