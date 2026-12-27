@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Flag } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Flag } from "lucide-react";
 import { apps } from "@/data/apps";
 import {
   detailsLimit,
@@ -21,6 +21,7 @@ function ReportForm({ initialSlug }: { initialSlug?: string }) {
   const [reason, setReason] = useState("");
   const [details, setDetails] = useState("");
   const [error, setError] = useState("");
+  const detailsTooLong = details.length > detailsLimit;
   const app = apps.find((entry) => entry.slug === slug);
 
   return (
@@ -36,6 +37,8 @@ function ReportForm({ initialSlug }: { initialSlug?: string }) {
           setError(`URLは${urlLimit}文字以内で入力してください。`);
         } else if (custom && !reportTarget(url)) {
           setError("認証情報や「?」「#」を含まない、公開用のHTTPまたはHTTPSのURLを入力してください。");
+        } else if (detailsTooLong) {
+          setError(`問題の詳細は${detailsLimit}文字以内で入力してください。`);
         } else if (!reportDetails(details)) {
           setError("問題の詳細を入力してください。空白だけの文章や制御文字は使えません。");
         } else {
@@ -124,7 +127,10 @@ function ReportForm({ initialSlug }: { initialSlug?: string }) {
       <div className="grid gap-2">
         <div className="flex items-center justify-between">
           <label htmlFor="details">問題の詳細</label>
-          <span id="count" className="text-xs font-normal tabular-nums text-muted">
+          <span
+            id="count"
+            className={`text-xs tabular-nums ${detailsTooLong ? "text-red-800" : "font-normal text-muted"}`}
+          >
             {details.length} / {detailsLimit}文字
           </span>
         </div>
@@ -133,7 +139,7 @@ function ReportForm({ initialSlug }: { initialSlug?: string }) {
           aria-describedby="count"
           className="field min-h-28 resize-y"
           placeholder="いつ、どの画面で、何が起きたかを記入してください。"
-          maxLength={detailsLimit}
+          aria-invalid={detailsTooLong}
           value={details}
           onChange={(e) => setDetails(e.target.value)}
           required
@@ -180,9 +186,11 @@ export default function ReportPage() {
         </Suspense>
         <Link
           href="/policy"
+          target="_blank"
+          rel="noopener noreferrer"
           className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-brand"
         >
-          安全基準・通報後の対応を見る <ArrowRight size={16} />
+          安全基準・通報後の対応を見る（別タブ） <ArrowUpRight size={16} aria-hidden />
         </Link>
       </div>
     </div>
