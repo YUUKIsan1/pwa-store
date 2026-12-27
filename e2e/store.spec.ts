@@ -96,12 +96,11 @@ test("a controlling service worker caches static files only and recovers from of
 }) => {
   await page.goto("/");
   await page.waitForFunction(() => navigator.serviceWorker.controller?.state === "activated");
-  await context.route("**/api/test", (route) => route.fulfill({ json: { ok: true } }));
-  const { statuses, cached } = await page.evaluate(async () => {
+  const { statuses, badgeType, cached } = await page.evaluate(async () => {
     const responses = await Promise.all([
       fetch("/icon.svg"),
       fetch("/shield.svg?query=test"),
-      fetch("/api/test"),
+      fetch("/api/badge/renote"),
       fetch("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }),
     ]);
     const entries = await Promise.all(
@@ -109,13 +108,14 @@ test("a controlling service worker caches static files only and recovers from of
     );
     return {
       statuses: responses.map((r) => r.status),
+      badgeType: responses[2].headers.get("content-type"),
       cached: entries.flat().map((request) => new URL(request.url).pathname + new URL(request.url).search),
     };
   });
   expect(statuses).toEqual([200, 200, 200, 400]);
+  expect(badgeType).toBe("image/svg+xml; charset=utf-8");
   expect(cached).toContain("/icon.svg");
   expect(cached.some((key) => key.startsWith("/api/") || key.includes("?"))).toBe(false);
-  await context.unroute("**/api/test");
   await context.setOffline(true);
   try {
     const response = await page.reload({ waitUntil: "domcontentloaded" });
