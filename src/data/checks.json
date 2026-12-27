@@ -1,0 +1,57 @@
+{
+  "renote": {
+    "checkedAt": "2026-12-27T05:51:57.931Z",
+    "inputOrigin": "https://re-note-bate-frontend.vercel.app",
+    "finalOrigin": "https://re-note-bate-frontend.vercel.app",
+    "passed": [
+      "https",
+      "redirect",
+      "hsts",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start",
+      "nosniff",
+      "referrer",
+      "frame",
+      "privacy",
+      "terms"
+    ]
+  },
+  "squoosh": {
+    "checkedAt": "2026-12-27T05:51:57.616Z",
+    "inputOrigin": "https://squoosh.app",
+    "finalOrigin": "https://squoosh.app",
+    "passed": [
+      "https",
+      "redirect",
+      "hsts",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start",
+      "worker",
+      "privacy"
+    ]
+  },
+  "excalidraw": {
+    "checkedAt": "2026-12-27T05:51:56.995Z",
+    "inputOrigin": "https://excalidraw.com",
+    "finalOrigin": "https://excalidraw.com",
+    "passed": [
+      "https",
+      "redirect",
+      "hsts",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start",
+      "worker",
+      "nosniff",
+      "referrer"
+    ]
+  }
+}

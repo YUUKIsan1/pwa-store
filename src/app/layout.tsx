@@ -1,0 +1,61 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import Image from "next/image";
+import { Plus } from "lucide-react";
+import mark from "./icon.svg";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: { default: "PWA Store | PWA 安全チェッカー", template: "%s | PWA Store" },
+  description:
+    "URLからWebアプリの安全性とPWA対応状況を診断。検証済みアプリのスコアやホーム画面への追加方法も確認できます。",
+};
+
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="ja">
+      <body className="flex min-h-dvh flex-col">
+        <header className="border-b border-line bg-white">
+          <div className="wrap flex h-16 items-center justify-between md:h-[76px]">
+            <Link
+              href="/"
+              className="flex min-h-11 items-center gap-2 text-[21px] font-extrabold tracking-[-.045em] sm:text-[25px]"
+            >
+              <Image src={mark} alt="" width={37} height={37} className="size-8 sm:size-[37px]" unoptimized />
+              PWA Store
+            </Link>
+            <nav aria-label="メイン" className="flex items-center gap-8 text-sm font-semibold">
+              <Link href="/#directory" className="hidden py-3 hover:text-brand md:block">
+                アプリ一覧
+              </Link>
+              <Link href="/#about" className="hidden py-3 hover:text-brand md:block">
+                安全性について
+              </Link>
+              <Link
+                href="/submit"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-brand/35 px-3 text-[13px] text-brand transition hover:bg-blue-50 sm:px-5 sm:text-sm"
+              >
+                <Plus size={18} />
+                掲載を申請
+              </Link>
+            </nav>
+          </div>
+        </header>
+        <main className="flex-1">{children}</main>
+        <footer className="border-t border-line">
+          <div className="wrap flex flex-wrap items-center justify-between gap-x-4 py-5 text-xs text-muted">
+            <span>© PWA Store</span>
+            <div className="flex gap-4">
+              <Link className="py-4 hover:text-brand" href="/#about">
+                安全性について
+              </Link>
+              <Link className="py-4 hover:text-brand" href="/submit">
+                掲載申請
+              </Link>
+            </div>
+          </div>
+        </footer>
+      </body>
+    </html>
+  );
+}

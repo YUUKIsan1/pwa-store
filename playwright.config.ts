@@ -1,0 +1,17 @@
+import { defineConfig } from "@playwright/test";
+
+const baseURL = "http://127.0.0.1:3647";
+
+export default defineConfig({
+  testDir: "./e2e",
+  use: { baseURL, locale: "ja-JP", browserName: "chromium" },
+  projects: [
+    { name: "mobile", use: { viewport: { width: 375, height: 812 } } },
+    { name: "desktop", use: { viewport: { width: 1440, height: 960 } } },
+  ],
+  webServer: {
+    command: "npm start -- --hostname 127.0.0.1 --port 3647",
+    url: baseURL,
+    reuseExistingServer: false,
+  },
+});

@@ -1,0 +1,141 @@
+import { test, expect, type Page } from "@playwright/test";
+import { score } from "../src/lib/score";
+
+const checkedAt = "2026-12-27T12:34:00.000Z";
+const issue = (page: Page) => page.getByRole("link", { name: "GitHubで申請内容を確認する" });
+const submit = (page: Page) => page.getByRole("button", { name: "安全性をチェックする" });
+
+async function application(page: Page, url: string) {
+  const requests: string[] = [];
+  await page.route("**/api/check", async (route) => {
+    const input = route.request().postDataJSON().url;
+    requests.push(input);
+    const inputOrigin = new URL(input).origin;
+    const finalOrigin =
+      inputOrigin === "https://old.test" ? "https://new.test" : inputOrigin.replace(/^http:/, "https:");
+    await route.fulfill({ json: { ...score(["https"]), inputOrigin, finalOrigin, checkedAt } });
+  });
+  await page.goto("/submit");
+  await page.getByLabel("アプリのURL").fill(url);
+  await page.getByLabel("アプリ名").fill("メモ");
+  await page.getByLabel("カテゴリ").selectOption("画像編集");
+  await page.getByLabel("紹介文").fill("メモを共有");
+  return requests;
+}
+
+test("failed diagnosis can be retried and the scored site is visible", async ({ page }) => {
+  let attempts = 0;
+  await page.route("**/api/check", async (route) => {
+    if (++attempts === 1) return route.fulfill({ status: 502, json: { error: "接続できませんでした。" } });
+    return route.fulfill({
+      json: {
+        ...score(["https", "hsts"]),
+        checkedAt,
+        inputOrigin: "https://old.test",
+        finalOrigin: "https://new.test",
+      },
+    });
+  });
+  await page.goto("/");
+  const url = page.getByLabel("診断するURL");
+  await url.fill("https://old.test/");
+  const check = page.getByRole("button", { name: "チェックする" });
+  await check.click();
+  await expect(page.getByText("接続できませんでした。")).toBeVisible();
+  await expect(url).toHaveValue("https://old.test/");
+  await check.click();
+  const result = page.getByRole("region", { name: "診断結果" });
+  await expect(result).toContainText("https://old.test");
+  await expect(result).toContainText("https://new.test");
+  await expect(result.getByText("25", { exact: true })).toBeVisible();
+  await expect(result.getByRole("listitem")).toHaveCount(15);
+  await expect(page.getByText("接続できませんでした。")).toHaveCount(0);
+  expect(attempts).toBe(2);
+});
+
+test("clear search and category filters after an empty result, then switch installation guides", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "デザイン" }).click();
+  await page.getByRole("searchbox").fill("ReNote");
+  await expect(page.getByText("条件に合うアプリがありません。")).toBeVisible();
+  await page.getByRole("button", { name: "検索条件をクリア" }).click();
+  await expect(page.getByRole("searchbox")).toHaveValue("");
+  await expect(page.getByRole("button", { name: "すべて" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("link", { name: /ReNote/ }).click();
+  const panel = page.getByRole("tabpanel");
+  await expect(panel).toContainText("Safari");
+  await page.getByRole("tab", { name: "Android Chrome" }).click();
+  await expect(panel).toContainText("Chrome");
+  await page.keyboard.press("ArrowLeft");
+  await expect(panel).toContainText("Safari");
+});
+
+test("a public URL is used throughout and edits discard the report", async ({ page }) => {
+  const requests = await application(page, "http://example.test/app?key=hidden#private");
+  const url = page.getByLabel("アプリのURL");
+  await expect(page.getByText(/クエリを含まない公開URL/)).toBeVisible();
+  await expect(submit(page)).toBeDisabled();
+  await expect(issue(page)).toHaveCount(0);
+  await url.fill("http://example.test/app#private");
+  await submit(page).click();
+  await expect(issue(page)).toBeVisible();
+  expect(requests).toEqual(["http://example.test/app"]);
+  await expect(url).toHaveValue(requests[0]);
+  const link = new URL((await issue(page).getAttribute("href"))!);
+  expect(link.origin + link.pathname).toBe("https://github.com/YUUKIsan1/pwa-store/issues/new");
+  expect(link.searchParams.get("body")).toContain("http://example.test/app");
+  expect(link.searchParams.get("body")).toContain("https://example.test");
+  expect(link.href).not.toMatch(/private|hidden/);
+  await page.getByLabel("紹介文").fill("変更後");
+  await expect(issue(page)).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "診断結果" })).toHaveCount(0);
+  await expect(submit(page)).toBeEnabled();
+});
+
+test("a different origin requires a new public URL and a fresh diagnosis", async ({ page }) => {
+  const requests = await application(page, "https://old.test/app");
+  await submit(page).click();
+  const report = page.getByRole("region", { name: "診断結果" });
+  await expect(report).toContainText("https://new.test");
+  await expect(report).toContainText("https://old.test");
+  await expect(issue(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "転送先を入力欄に反映" }).click();
+  const url = page.getByLabel("アプリのURL");
+  await expect(url).toHaveValue("https://new.test/");
+  await expect(issue(page)).toHaveCount(0);
+  await url.fill("https://new.test/start");
+  await submit(page).click();
+  await expect(issue(page)).toBeVisible();
+  expect(requests).toEqual(["https://old.test/app", "https://new.test/start"]);
+  const link = new URL((await issue(page).getAttribute("href"))!);
+  expect(link.searchParams.get("body")).toContain("https://new.test/start");
+  expect(link.href).not.toContain("old.test");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("a failed check after editing the URL leaves no score or issue link and allows retry", async ({
+  page,
+}) => {
+  await application(page, "https://example.test/app");
+  await submit(page).click();
+  await expect(issue(page)).toBeVisible();
+
+  await page.getByLabel("アプリのURL").fill("http://source.test/app");
+  await page.route(
+    "**/api/check",
+    (route) => route.fulfill({ status: 502, json: { error: "ページを取得できませんでした。" } }),
+    { times: 1 },
+  );
+  await submit(page).click();
+  const error = page.locator("form").getByRole("alert");
+  await expect(error).toBeVisible();
+  await expect(error).toContainText("ページを取得できませんでした。");
+  await expect(page.getByRole("region", { name: "診断結果" })).toHaveCount(0);
+  await expect(issue(page)).toHaveCount(0);
+  await expect(submit(page)).toBeEnabled();
+  await submit(page).click();
+  await expect(issue(page)).toBeVisible();
+  await expect(error).toHaveCount(0);
+});
