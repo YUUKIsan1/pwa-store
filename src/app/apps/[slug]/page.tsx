@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowUpRight } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Flag } from "lucide-react";
 import { apps } from "@/data/apps";
 import { lastCheck } from "@/lib/directory";
 import { Guide } from "@/components/guide";
@@ -28,13 +28,19 @@ export default async function AppDetails(props: Props) {
   const app = await lookup(props);
   return (
     <div className="wrap pt-4 pb-14 md:pt-8">
-      <Link
-        href="/#directory"
-        className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand"
-      >
-        <ArrowLeft size={17} />
-        アプリ一覧に戻る
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm font-semibold">
+        <Link href="/#directory" className="inline-flex min-h-11 items-center gap-2 text-brand">
+          <ArrowLeft size={17} />
+          アプリ一覧に戻る
+        </Link>
+        <Link
+          href={{ pathname: "/report", query: { slug: app.slug } }}
+          className="inline-flex min-h-11 items-center gap-1.5 text-muted hover:text-brand"
+        >
+          <Flag size={16} aria-hidden />
+          問題を報告する
+        </Link>
+      </div>
       <div className="mt-4 mb-6 flex flex-wrap items-center gap-4 rounded-2xl bg-blue-50 p-5 md:flex-nowrap md:gap-6 md:p-8">
         <Image
           src={`/apps/${app.slug}.png`}

@@ -47,9 +47,15 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <footer className="border-t border-line">
           <div className="wrap flex flex-wrap items-center justify-between gap-x-4 py-5 text-xs text-muted">
             <span>© PWA Store</span>
-            <div className="flex gap-4">
+            <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-4">
               <Link className="py-4 hover:text-brand" href="/#about">
                 安全性について
+              </Link>
+              <Link className="py-4 hover:text-brand" href="/policy">
+                安全基準・ポリシー
+              </Link>
+              <Link className="min-w-11 py-4 text-center hover:text-brand" href="/report">
+                通報
               </Link>
               <Link className="py-4 hover:text-brand" href="/submit">
                 掲載申請
