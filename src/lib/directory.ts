@@ -1,5 +1,5 @@
 import checks from "@/data/checks.json";
-import type { App } from "@/data/apps";
+import { apps, type App } from "@/data/apps";
 import { reportFromRecord, sameApp } from "./score";
 
 export function lastCheck(app: App) {
@@ -17,4 +17,40 @@ export function checkedDate(time: string) {
     month: "2-digit",
     day: "2-digit",
   }).format(new Date(time));
+}
+
+export type DirectoryFilters = {
+  category?: string;
+  term?: string;
+  rank?: "all" | "A";
+  order?: "recommended" | "score";
+  saved?: ReadonlySet<string>;
+};
+
+function normalize(value: string) {
+  return value.normalize("NFKC").toLowerCase();
+}
+
+export function filterApps({
+  category = "すべて",
+  term = "",
+  rank = "all",
+  order = "recommended",
+  saved,
+}: DirectoryFilters = {}) {
+  const words = normalize(term).trim().split(/\s+/).filter(Boolean);
+  const results = apps
+    .filter((app) => {
+      if (saved && !saved.has(app.slug)) return false;
+      if (category !== "すべて" && category !== app.category) return false;
+      const text = normalize([app.name, app.description, app.category, app.url, ...app.tags].join(" "));
+      return words.every((word) => text.includes(word));
+    })
+    .map((app) => {
+      const { score, rank, checkedAt } = lastCheck(app);
+      return { ...app, score, rank, checkedAt };
+    })
+    .filter((app) => rank === "all" || rank === app.rank);
+  if (order === "score") results.sort((a, b) => b.score - a.score);
+  return results;
 }

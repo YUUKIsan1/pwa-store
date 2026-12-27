@@ -1,57 +1,298 @@
 {
   "renote": {
-    "checkedAt": "2026-12-27T05:51:57.931Z",
-    "inputOrigin": "https://re-note-bate-frontend.vercel.app",
-    "finalOrigin": "https://re-note-bate-frontend.vercel.app",
+    "version": 2,
     "passed": [
       "https",
-      "redirect",
       "hsts",
-      "manifest",
-      "name",
-      "icons",
-      "display",
-      "start",
       "nosniff",
       "referrer",
       "frame",
+      "scripts",
       "privacy",
-      "terms"
-    ]
+      "terms",
+      "redirect",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 0,
+        "trackers": []
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://re-note-bate-frontend.vercel.app",
+    "finalOrigin": "https://re-note-bate-frontend.vercel.app",
+    "checkedAt": "2026-12-27T11:45:12.737Z"
   },
   "squoosh": {
-    "checkedAt": "2026-12-27T05:51:57.616Z",
+    "version": 2,
+    "passed": [
+      "https",
+      "hsts",
+      "scripts",
+      "privacy",
+      "redirect",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start",
+      "worker"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 0,
+        "trackers": []
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
     "inputOrigin": "https://squoosh.app",
     "finalOrigin": "https://squoosh.app",
-    "passed": [
-      "https",
-      "redirect",
-      "hsts",
-      "manifest",
-      "name",
-      "icons",
-      "display",
-      "start",
-      "worker",
-      "privacy"
-    ]
+    "checkedAt": "2026-12-27T11:45:12.762Z"
   },
   "excalidraw": {
-    "checkedAt": "2026-12-27T05:51:56.995Z",
-    "inputOrigin": "https://excalidraw.com",
-    "finalOrigin": "https://excalidraw.com",
+    "version": 2,
     "passed": [
       "https",
-      "redirect",
       "hsts",
+      "nosniff",
+      "referrer",
+      "scripts",
+      "redirect",
       "manifest",
       "name",
       "icons",
       "display",
       "start",
-      "worker",
+      "worker"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 0,
+        "trackers": []
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://excalidraw.com",
+    "finalOrigin": "https://excalidraw.com",
+    "checkedAt": "2026-12-27T11:45:11.972Z"
+  },
+  "devdocs": {
+    "version": 2,
+    "passed": [
+      "https",
+      "hsts",
+      "csp",
+      "scripts",
+      "redirect",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start",
+      "worker"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 1,
+        "trackers": []
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://devdocs.io",
+    "finalOrigin": "https://devdocs.io",
+    "checkedAt": "2026-12-27T11:45:13.063Z"
+  },
+  "photopea": {
+    "version": 2,
+    "passed": [
+      "https",
+      "scripts",
+      "privacy",
+      "redirect",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start",
+      "worker"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 1,
+        "trackers": []
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://www.photopea.com",
+    "finalOrigin": "https://www.photopea.com",
+    "checkedAt": "2026-12-27T11:45:12.516Z"
+  },
+  "drawio": {
+    "version": 2,
+    "passed": [
+      "https",
+      "hsts",
+      "csp",
       "nosniff",
-      "referrer"
-    ]
+      "referrer",
+      "frame",
+      "scripts",
+      "redirect",
+      "manifest",
+      "name",
+      "icons",
+      "start",
+      "worker"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 0,
+        "trackers": []
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://app.diagrams.net",
+    "finalOrigin": "https://app.diagrams.net",
+    "checkedAt": "2026-12-27T11:45:11.967Z"
+  },
+  "monkeytype": {
+    "version": 2,
+    "passed": [
+      "https",
+      "hsts",
+      "csp",
+      "frame",
+      "scripts",
+      "redirect",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start",
+      "securityTxt",
+      "worker"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 1,
+        "trackers": []
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://monkeytype.com",
+    "finalOrigin": "https://monkeytype.com",
+    "checkedAt": "2026-12-27T11:45:11.970Z"
+  },
+  "svgomg": {
+    "version": 2,
+    "passed": [
+      "https",
+      "scripts",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 0,
+        "trackers": []
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://jakearchibald.github.io",
+    "finalOrigin": "https://jakearchibald.github.io",
+    "checkedAt": "2026-12-27T11:45:11.949Z"
+  },
+  "geogebra": {
+    "version": 2,
+    "passed": [
+      "https",
+      "hsts",
+      "csp",
+      "nosniff",
+      "scripts",
+      "redirect",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start",
+      "worker"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 0,
+        "trackers": []
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://www.geogebra.org",
+    "finalOrigin": "https://www.geogebra.org",
+    "checkedAt": "2026-12-27T11:45:12.627Z"
+  },
+  "tldraw": {
+    "version": 2,
+    "passed": [
+      "https",
+      "hsts",
+      "csp",
+      "nosniff",
+      "referrer",
+      "scripts",
+      "redirect",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start",
+      "worker"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 0,
+        "trackers": []
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://www.tldraw.com",
+    "finalOrigin": "https://www.tldraw.com",
+    "checkedAt": "2026-12-27T11:45:12.092Z"
   }
 }

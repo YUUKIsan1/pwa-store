@@ -5,7 +5,9 @@ import { Directory } from "@/components/directory";
 export default function Home() {
   return (
     <>
-      <Checker />
+      <div className="[&_.hero_button]:min-w-11">
+        <Checker />
+      </div>
       <div className="wrap">
         <Directory />
         <section id="about" className="my-10 flex gap-3 rounded-2xl bg-slate-50 p-5 sm:my-14 sm:gap-4 sm:p-7">

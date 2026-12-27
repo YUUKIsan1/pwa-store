@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { apps, categories, featuredSlug } from "../src/data/apps";
+import checks from "../src/data/checks.json";
+import { filterApps, lastCheck } from "../src/lib/directory";
+import { rules } from "../src/lib/score";
+import { parseBookmarks } from "../src/components/use-bookmarks";
+
+test("each listed app has a unique HTTPS URL, icon and matching current diagnostic", () => {
+  assert.ok(apps.length >= 8 && apps.length <= 10);
+  assert.equal(new Set(apps.map((app) => app.url)).size, apps.length);
+  assert.deepEqual(Object.keys(checks).sort(), apps.map((app) => app.slug).sort());
+  for (const app of apps) {
+    const url = new URL(app.url);
+    assert.equal(url.protocol, "https:");
+    assert.equal(url.username + url.password + url.search + url.hash, "");
+    assert.match(app.slug, /^[a-z0-9-]+$/);
+    assert.ok(app.description && app.category && app.gettingStarted && app.tags.length);
+    const icon = readFileSync("public/apps/" + app.slug + ".png");
+    assert.equal(icon.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+    const record = checks[app.slug];
+    assert.equal(record.inputOrigin, url.origin);
+    assert.equal(record.finalOrigin, url.origin);
+    assert.ok(Number.isFinite(Date.parse(record.checkedAt)));
+    assert.equal(record.version, 2);
+    assert.ok(record.passed.every((key) => Object.hasOwn(rules, key)));
+    assert.equal(lastCheck(app).items.length, Object.keys(rules).length);
+  }
+});
+
+test("recommended order features ReNote first and is unchanged by a stable score sort", () => {
+  const original = apps.map((app) => app.slug);
+  assert.equal(featuredSlug, "renote");
+  assert.equal(original[0], featuredSlug);
+  const byScore = filterApps({ order: "score" });
+  for (const [i, app] of byScore.entries()) {
+    assert.equal(app.score, lastCheck(app).score);
+    if (i === 0) continue;
+    const previous = byScore[i - 1];
+    assert.ok(previous.score >= app.score);
+    if (previous.score === app.score) assert.ok(original.indexOf(previous.slug) < original.indexOf(app.slug));
+  }
+  assert.deepEqual(byScore.map((app) => app.slug).sort(), [...original].sort());
+  assert.deepEqual(
+    filterApps().map((app) => app.slug),
+    original,
+  );
+});
+
+test("category, rank and saved filters intersect using the published report", () => {
+  const saved = new Set(["renote", "drawio", "squoosh"]);
+  assert.deepEqual(filterApps({ saved: new Set() }), []);
+  assert.deepEqual(
+    filterApps({ saved, category: "デザイン" }).map((app) => app.slug),
+    ["drawio"],
+  );
+  for (const category of ["すべて", ...categories]) {
+    const match = apps.filter((app) => category === "すべて" || app.category === category);
+    const a = match.filter((app) => lastCheck(app).rank === "A");
+    assert.deepEqual(
+      filterApps({ category }).map((app) => app.slug),
+      match.map((app) => app.slug),
+    );
+    assert.deepEqual(
+      filterApps({ category, rank: "A" }).map((app) => app.slug),
+      a.map((app) => app.slug),
+    );
+    assert.deepEqual(
+      filterApps({ category, rank: "A", saved }).map((app) => app.slug),
+      a.filter((app) => saved.has(app.slug)).map((app) => app.slug),
+    );
+  }
+});
+
+test("search normalizes width, whitespace and case across tags, names, descriptions and URLs", () => {
+  const search = (term: string) => filterApps({ term }).map((app) => app.slug);
+  assert.deepEqual(search("  ＳＶＧ　圧縮 "), ["svgomg"]);
+  assert.deepEqual(search("ｒＥＮＯＴＥ"), ["renote"]);
+  assert.deepEqual(search("PSD"), ["photopea"]);
+  assert.deepEqual(search("app.diagrams.net"), ["drawio"]);
+  assert.deepEqual(search("手描き風"), ["excalidraw"]);
+  assert.deepEqual(filterApps({ term: "ReNote", category: "デザイン" }), []);
+  assert.deepEqual(filterApps({ term: "ReNote", saved: new Set(["squoosh"]) }), []);
+  assert.equal(search("  ").length, apps.length);
+});
+
+test("bookmarks ignore malformed data, unknown slugs and duplicates", () => {
+  for (const raw of [null, "{", "null", "{}", '"renote"', "[123, false, null]"]) {
+    assert.equal(parseBookmarks(raw).size, 0);
+  }
+  const raw = JSON.stringify(["renote", "__proto__", {}, "renote", "squoosh", "removed"]);
+  assert.deepEqual(parseBookmarks(raw), new Set(["renote", "squoosh"]));
+});
