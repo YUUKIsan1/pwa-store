@@ -308,7 +308,7 @@ test("security.txt rejects impossible calendar dates before interpreting the tim
   }
 });
 
-test("monthly JSON preserves all 17 items when CSP, scripts and security.txt fail together", async () => {
+test("stored JSON preserves all 17 items when CSP, scripts and security.txt fail together", async () => {
   const { inspectRecord } = await import("../src/lib/check");
   const { reportFromRecord } = await import("../src/lib/score");
   const url = "https://example.test/notes?key=PRIVATE";

@@ -1,0 +1,168 @@
+import { strict as assert } from "node:assert";
+import test from "node:test";
+import { refresh } from "../scripts/refresh";
+import { CheckError } from "../src/lib/network";
+import { rules, type CheckRecord } from "../src/lib/score";
+
+const app = { slug: "example", name: "Example", url: "https://example.org/tool" };
+const another = { slug: "another", name: "Another", url: "https://example.com" };
+const full = Object.keys(rules);
+function record(url: string, passed = full): CheckRecord {
+  const origin = new URL(url).origin;
+  return {
+    version: 2,
+    inputOrigin: origin,
+    finalOrigin: origin,
+    checkedAt: "2026-12-27T00:00:00.000Z",
+    passed,
+    observations: { scripts: { count: 1, trackers: [] } },
+  };
+}
+const good = record(app.url);
+const lower = record(
+  app.url,
+  full.filter((key) => !["hsts", "worker", "redirect"].includes(key)),
+);
+
+test("reports rank drops, lost checks and signed score differences in both directions", async () => {
+  const previous = { example: good, another: record(another.url, ["https"]) };
+  const run = await refresh([app, another], previous, async (url) => (url === app.url ? lower : record(url)));
+  assert.equal(run.changed, true);
+  assert.equal(run.failed, 0);
+  assert.deepEqual(run.records.example, lower);
+  assert.match(run.summary, /Example.*A → B.*100 → 75.*-25.*ランク低下.*HSTS/);
+  assert.match(run.summary, /Another.*D → A.*15 → 100.*\+85.*ランク上昇/);
+  assert.equal(previous.example, good);
+});
+
+test("ignores a new timestamp and detection order but includes evidence changes at the same score", async () => {
+  const previous = { example: good };
+  const next = { ...good, checkedAt: "2027-01-04T00:00:00.000Z", passed: [...full].reverse() };
+  const same = await refresh([app], previous, async () => next);
+  assert.equal(same.changed, false);
+  assert.deepEqual(same.records, previous);
+  assert.match(same.summary, /変更なし/);
+  const changed = await refresh([app], previous, async () => ({
+    ...next,
+    observations: { scripts: { count: 2, trackers: [] } },
+  }));
+  assert.equal(changed.changed, true);
+  assert.match(changed.summary, /100 → 100.*根拠/);
+});
+
+test("one unavailable app keeps its previous record while other updates survive", async () => {
+  const previous = { example: good, another: record(another.url, ["https"]) };
+  let attempts = 0;
+  const run = await refresh([app, another], previous, async (url) => {
+    if (url === app.url) {
+      attempts++;
+      throw new CheckError(504, "https://example.org/?secret=never-print");
+    }
+    return record(url);
+  });
+  assert.equal(attempts, 2);
+  assert.equal(run.failed, 1);
+  assert.equal(run.changed, true);
+  assert.deepEqual(run.records.example, good);
+  assert.deepEqual(run.records.another, record(another.url));
+  assert.match(run.summary, /Example.*到達不能.*前回/);
+  assert.doesNotMatch(run.summary, /secret|never-print/);
+});
+
+test("a single timeout or one missing optional resource cannot erase a passing result", async () => {
+  for (const first of [new CheckError(502, "offline"), lower]) {
+    let calls = 0;
+    const run = await refresh([app], { example: good }, async () => {
+      if (++calls > 1) return good;
+      if (first instanceof Error) throw first;
+      return first;
+    });
+    assert.equal(calls, 2);
+    assert.equal(run.changed, false);
+    assert.equal(run.failed, 0);
+    assert.deepEqual(run.records.example, good);
+  }
+});
+
+function iconCheck(failures: string[], checkedAt: string): CheckRecord {
+  return {
+    ...good,
+    checkedAt,
+    passed: full.filter((key) => key !== "icons"),
+    observations: { ...good.observations, icons: { checked: 2, failures } },
+  };
+}
+
+const oneIcon = iconCheck(["取得失敗"], good.checkedAt);
+const noIcons = iconCheck(["取得失敗", "取得失敗"], "2027-01-04T00:00:00.000Z");
+
+test("one of two icons recovers after a timeout and the original evidence and date are retained", async () => {
+  let calls = 0;
+  const run = await refresh([app], { example: oneIcon }, async () =>
+    ++calls === 1 ? noIcons : { ...oneIcon, checkedAt: "2027-01-04T00:00:01.000Z" },
+  );
+  assert.equal(calls, 2);
+  assert.equal(run.changed, false);
+  assert.equal(run.failed, 0);
+  assert.deepEqual(run.records.example, oneIcon);
+  assert.match(run.summary, /変更なし/);
+});
+
+test("two consecutive failures of the remaining icon update evidence without changing the score", async () => {
+  let calls = 0;
+  const run = await refresh([app], { example: oneIcon }, async () => {
+    calls++;
+    return noIcons;
+  });
+  assert.equal(calls, 2);
+  assert.equal(run.changed, true);
+  assert.equal(run.failed, 0);
+  assert.deepEqual(run.records.example, noIcons);
+  assert.match(run.summary, /95 → 95.*根拠/);
+});
+
+test("a different destination, refused request or inconsistent downgrade never replaces a check", async () => {
+  const attempts = [
+    async () => ({ ...good, finalOrigin: "https://example.net" }),
+    async () => record(another.url),
+    async () => {
+      throw new CheckError(400, "rejected");
+    },
+    async () => {
+      throw new CheckError(502, "unreachable");
+    },
+  ];
+  let count = 0;
+  attempts.push(async () => (++count === 1 ? lower : record(app.url, ["https"])));
+  for (const inspect of attempts) {
+    const run = await refresh([app], { example: good }, inspect);
+    assert.equal(run.changed, false);
+    assert.equal(run.failed, 1);
+    assert.deepEqual(run.records.example, good);
+  }
+});
+
+test("reports new listings and avoids publishing an incomplete initial record", async () => {
+  const first = await refresh([app], {}, async () => good);
+  assert.equal(first.changed, true);
+  assert.match(first.summary, /新規/);
+  const incomplete = await refresh([app, another], { example: lower }, async (url) => {
+    if (url === another.url) throw new CheckError(502, "offline");
+    return good;
+  });
+  assert.equal(incomplete.changed, false);
+  assert.equal(incomplete.failed, 1);
+  assert.deepEqual(incomplete.records, { example: lower });
+  assert.match(incomplete.summary, /更新を見送り/);
+});
+
+test("a change within a rank shows the score delta without a rank warning", async () => {
+  const run = await refresh([app], { example: good }, async () =>
+    record(
+      app.url,
+      full.filter((key) => key !== "securityTxt"),
+    ),
+  );
+  assert.match(run.summary, /A → A.*100 → 98.*-2/);
+  assert.doesNotMatch(run.summary, /ランク低下|ランク上昇/);
+});

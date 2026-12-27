@@ -1,0 +1,37 @@
+name: 掲載アプリの再診断
+
+on:
+  schedule:
+    - cron: "17 0 * * 1" # 日本時間 月曜 9時17分
+  workflow_dispatch:
+
+concurrency:
+  group: weekly-pwa-checks
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: 掲載先を診断して差分を記録
+        run: |
+          npm run --silent refresh | tee "$RUNNER_TEMP/refresh.md" >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - name: 診断記録に変更がある場合のみ更新PRを作成
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish-refresh.sh "$RUNNER_TEMP/refresh.md" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
