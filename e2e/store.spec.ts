@@ -1,4 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
+import { apps } from "../src/data/apps";
+import checks from "../src/data/checks.json";
+import { inspect } from "../src/lib/check";
 import { score } from "../src/lib/score";
 
 const checkedAt = "2026-12-27T12:34:00.000Z";
@@ -27,16 +30,35 @@ test("failed diagnosis can be retried and the scored site is visible", async ({ 
   let attempts = 0;
   await page.route("**/api/check", async (route) => {
     if (++attempts === 1) return route.fulfill({ status: 502, json: { error: "接続できませんでした。" } });
-    return route.fulfill({
-      json: {
-        ...score(["https", "hsts"]),
-        checkedAt,
-        inputOrigin: "https://old.test",
-        finalOrigin: "https://new.test",
-      },
+    const report = await inspect(route.request().postDataJSON().url, async (url) => {
+      const target = new URL("https://new.test/");
+      if (url === "https://old.test/")
+        return {
+          url: target,
+          status: 200,
+          headers: { "content-type": "text/html", "x-content-type-options": "nosniff" },
+          body: '<script src="https://ads.doubleclick.net/app.js"></script>',
+        };
+      if (url === "https://new.test/manifest.json")
+        return {
+          url: new URL(url),
+          status: 200,
+          headers: {},
+          body: JSON.stringify({ icons: [{ src: "/logo.svg" }, { src: "/broken.png" }] }),
+        };
+      if (url === "https://new.test/logo.svg")
+        return {
+          url: new URL(url),
+          status: 200,
+          headers: { "content-type": "image/svg+xml" },
+          body: "<svg/>",
+        };
+      throw new Error("Not found");
     });
+    return route.fulfill({ json: report });
   });
   await page.goto("/");
+  await expect(page.getByText("17項目で自動診断します。")).toBeVisible();
   const url = page.getByLabel("診断するURL");
   await url.fill("https://old.test/");
   const check = page.getByRole("button", { name: "チェックする" });
@@ -48,9 +70,63 @@ test("failed diagnosis can be retried and the scored site is visible", async ({ 
   await expect(result).toContainText("https://old.test");
   await expect(result).toContainText("https://new.test");
   await expect(result.getByText("25", { exact: true })).toBeVisible();
-  await expect(result.getByRole("listitem")).toHaveCount(15);
+  await expect(result.getByRole("listitem")).toHaveCount(17);
+  await expect(result.getByText(/2件中1件.*取得失敗/)).toBeVisible();
+  await expect(result.getByText(/1ドメイン.*doubleclick\.net/)).toBeVisible();
+  await expect(result.getByText(/security\.txtを確認できませんでした/)).toBeVisible();
   await expect(page.getByText("接続できませんでした。")).toHaveCount(0);
   expect(attempts).toBe(2);
+});
+
+test("published details retain the scoring version of each stored check", async ({ page }) => {
+  for (const app of apps) {
+    const legacy = !("version" in checks[app.slug]);
+    await page.goto("/apps/" + app.slug);
+    const result = page.getByRole("region", { name: "診断結果" });
+    await expect(result.getByRole("listitem")).toHaveCount(legacy ? 15 : 17);
+    const csp = result.getByRole("listitem").filter({ hasText: "Content-Security-Policy" });
+    await expect(csp).toContainText(legacy ? "/ 10点" : "/ 6点");
+    await expect(result.getByText("外部スクリプトとトラッカー")).toHaveCount(legacy ? 0 : 1);
+  }
+});
+
+test("a controlling service worker caches static files only and recovers from offline launch", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await page.waitForFunction(() => navigator.serviceWorker.controller?.state === "activated");
+  await context.route("**/api/test", (route) => route.fulfill({ json: { ok: true } }));
+  const { statuses, cached } = await page.evaluate(async () => {
+    const responses = await Promise.all([
+      fetch("/icon.svg"),
+      fetch("/shield.svg?query=test"),
+      fetch("/api/test"),
+      fetch("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }),
+    ]);
+    const entries = await Promise.all(
+      (await caches.keys()).map(async (name) => (await caches.open(name)).keys()),
+    );
+    return {
+      statuses: responses.map((r) => r.status),
+      cached: entries.flat().map((request) => new URL(request.url).pathname + new URL(request.url).search),
+    };
+  });
+  expect(statuses).toEqual([200, 200, 200, 400]);
+  expect(cached).toContain("/icon.svg");
+  expect(cached.some((key) => key.startsWith("/api/") || key.includes("?"))).toBe(false);
+  await context.unroute("**/api/test");
+  await context.setOffline(true);
+  try {
+    const response = await page.reload({ waitUntil: "domcontentloaded" });
+    expect(response?.fromServiceWorker()).toBe(true);
+    await expect(page.getByRole("heading", { name: "オフラインです" })).toBeVisible();
+    await expect(page.getByLabel("診断するURL")).toHaveCount(0);
+  } finally {
+    await context.setOffline(false);
+  }
+  await page.getByRole("link", { name: "再読み込み" }).click();
+  await expect(page.getByLabel("診断するURL")).toBeVisible();
 });
 
 test("clear search and category filters after an empty result, then switch installation guides", async ({

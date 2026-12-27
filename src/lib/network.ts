@@ -60,7 +60,11 @@ export async function resolveTarget(input: string, resolve = resolveDNS) {
 }
 
 const maxBytes = 1_000_000;
-export async function readBody(stream: AsyncIterable<Uint8Array>, limit = maxBytes) {
+export async function readBody(
+  stream: AsyncIterable<Uint8Array>,
+  limit = maxBytes,
+  encoding: "utf8" | "latin1" = "utf8",
+) {
   const chunks: Uint8Array[] = [];
   let size = 0;
   for await (const chunk of stream) {
@@ -68,7 +72,7 @@ export async function readBody(stream: AsyncIterable<Uint8Array>, limit = maxByt
     if (size > limit) throw tooLarge();
     chunks.push(chunk);
   }
-  return Buffer.concat(chunks).toString("utf8");
+  return Buffer.concat(chunks).toString(encoding);
 }
 
 type ResponseData = { status: number; headers: IncomingHttpHeaders; body: string };
@@ -102,7 +106,10 @@ const request: Transport = ({ url, address }, signal) =>
           if (headers["content-encoding"] && headers["content-encoding"] !== "identity") {
             throw new CheckError(502, "圧縮されたページを読み取れませんでした。");
           }
-          resolve({ status, headers, body: await readBody(response) });
+          // Preserve binary signatures without decoding or rendering remote images.
+          const type = headers["content-type"]?.split(";")[0].trim().toLowerCase();
+          const binary = type?.startsWith("image/") && type !== "image/svg+xml";
+          resolve({ status, headers, body: await readBody(response, maxBytes, binary ? "latin1" : "utf8") });
         } catch (error) {
           reject(error);
         } finally {

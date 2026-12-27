@@ -41,7 +41,7 @@ export const rules = {
     5,
     "iconsに画像の参照先があります。",
     "iconsに有効な画像URLを確認できませんでした。",
-    "iconsに画像のsrcを指定します。",
+    "先頭2件のsrcに、公開された画像を指定して配信形式を確認します。",
   ],
   display: [
     "表示モード",
@@ -66,10 +66,24 @@ export const rules = {
   ],
   csp: [
     "Content-Security-Policy",
-    10,
+    6,
     "CSPヘッダーがあります。",
     "応答ヘッダーにCSPを確認できませんでした。",
     "CSPでスクリプトなどの読み込み元を制限します。",
+  ],
+  scripts: [
+    "外部スクリプトとトラッカー",
+    2,
+    "確認対象の広告・追跡ドメインは未検出です。",
+    "外部スクリプトの確認結果がありません。",
+    "必要なスクリプトだけを読み込み、利用目的や送信先を明示します。",
+  ],
+  securityTxt: [
+    "脆弱性の連絡先（security.txt）",
+    2,
+    "HTTPSで連絡先と有効期限内のsecurity.txtを確認しました。",
+    "有効な連絡先と期限を持つsecurity.txtを確認できませんでした。",
+    "/.well-known/security.txt にContactとExpiresを記載し、HTTPSで公開します。",
   ],
   nosniff: [
     "X-Content-Type-Options",
@@ -109,14 +123,33 @@ export const rules = {
 } satisfies Record<string, Rule>;
 
 export type Key = keyof typeof rules;
+export type Observations = {
+  icons?: { checked: number; failures: string[] };
+  scripts?: { count: number; trackers: string[] };
+};
+
+export type CheckRecord = Origins & {
+  checkedAt: string;
+  passed: readonly string[];
+  version?: number;
+  observations?: Observations;
+};
 
 export function rank(value: number) {
   return value >= 80 ? "A" : value >= 60 ? "B" : value >= 40 ? "C" : "D";
 }
 
-export function score(found: readonly string[]) {
-  const items = (Object.keys(rules) as Key[]).map((id) => {
-    const [label, points, evidence, missing, advice] = rules[id];
+export function score(
+  found: readonly string[],
+  details: Partial<Record<Key, string>> = {},
+  version: 1 | 2 = 2,
+) {
+  const keys = (Object.keys(rules) as Key[]).filter(
+    (id) => version === 2 || (id !== "scripts" && id !== "securityTxt"),
+  );
+  const items = keys.map((id) => {
+    const [label, weight, evidence, missing, advice] = rules[id];
+    const points = id === "csp" && version === 1 ? 10 : weight;
     const passed = found.includes(id);
     return {
       id,
@@ -124,7 +157,7 @@ export function score(found: readonly string[]) {
       points,
       passed,
       advice,
-      evidence: passed ? evidence : missing,
+      evidence: details[id] ?? (passed ? evidence : missing),
     };
   });
   const total = items.reduce((sum, item) => sum + (item.passed ? item.points : 0), 0);
@@ -133,6 +166,32 @@ export function score(found: readonly string[]) {
 
 export type Origins = { inputOrigin: string; finalOrigin: string };
 export type Report = ReturnType<typeof score> & Origins & { checkedAt: string };
+
+export function reportFromRecord(record: CheckRecord): Report {
+  const { version = 1, passed, checkedAt, inputOrigin, finalOrigin, observations } = record;
+  if (version !== 1 && version !== 2) throw new Error("未対応の採点方式です。");
+  const details: Partial<Record<Key, string>> = {};
+  if (version === 2) {
+    if (!observations) throw new Error("診断の根拠がありません。");
+    const { icons, scripts } = observations;
+    if (icons) {
+      const { checked, failures } = icons;
+      details.icons =
+        `先頭${checked}件中${checked - failures.length}件を画像として確認しました。` +
+        [...new Set(failures)].join("、");
+    }
+    if (scripts) {
+      const { count, trackers } = scripts;
+      const tracking = trackers.length
+        ? `広告・追跡に使われる配信元として ${trackers.join("、")} を検出しました。`
+        : "確認対象の広告・追跡ドメインは未検出です。";
+      details.scripts = `外部スクリプトの参照先は${count}ドメイン。${tracking}`;
+    } else {
+      details.scripts = "HTMLとして確認できませんでした。";
+    }
+  }
+  return { ...score(passed, details, version), checkedAt, inputOrigin, finalOrigin };
+}
 
 export function sameApp({ inputOrigin, finalOrigin }: Origins) {
   return inputOrigin === finalOrigin || inputOrigin.replace(/^http:/, "https:") === finalOrigin;
