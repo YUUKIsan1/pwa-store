@@ -59,7 +59,7 @@ export default function PolicyPage() {
         <ShieldCheck size={28} className="text-brand" aria-hidden /> 安全基準・ポリシー
       </h1>
       <p className="text-sm leading-7 text-muted sm:text-base sm:leading-8">
-        PWA Storeでは、公開ページを自動診断し、掲載後も毎月再確認します。
+        PWA Storeでは、公開ページを自動診断し、掲載後も毎週再確認します。
         「検証済み」は確認時点の結果を示します。アプリを実行してマルウェアを検査することはできず、
         <strong className="text-ink">安全性を100%保証するものではありません。</strong>
       </p>

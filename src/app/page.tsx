@@ -15,7 +15,7 @@ export default function Home() {
           <div>
             <h2 className="font-bold">安全性の考え方</h2>
             <p className="mt-2 text-sm leading-7 text-muted">
-              通信やセキュリティ設定などを自動診断し、掲載後も毎月再確認します。スコアとその根拠は各アプリの詳細で公開します。「検証済み」は確認を行ったことを示し、安全を保証するものではありません。
+              通信やセキュリティ設定などを自動診断し、掲載後も毎週再確認します。スコアとその根拠は各アプリの詳細で公開します。「検証済み」は確認を行ったことを示し、安全を保証するものではありません。
             </p>
             <p className="mt-2 text-xs leading-6 text-muted">
               ランクの目安　

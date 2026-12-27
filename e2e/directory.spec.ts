@@ -86,7 +86,7 @@ test("search, category, rank and score order apply only to saved apps and reset 
   const design = selected.filter((app) => app.category === "デザイン");
   await expect(ui.names).toHaveText(design.map((app) => app.name));
   await ui.rank.selectOption({ label: "Aランクのみ" });
-  // 毎月の再診断で点数とランクは変わるため、期待値は掲載記録から求める。
+  // 再診断で点数とランクは変わるため、期待値は掲載記録から求める。
   const expected = design.filter((app) => lastCheck(app).rank === "A");
   await expect(ui.names).toHaveText(expected.map((app) => app.name));
   await ui.search.fill("ReNote");

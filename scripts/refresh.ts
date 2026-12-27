@@ -1,21 +1,141 @@
-import { writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { readFile, rename, rm, writeFile } from "node:fs/promises";
+import { isDeepStrictEqual } from "node:util";
 import { apps } from "../src/data/apps";
 import { inspectRecord } from "../src/lib/check";
-import { reportFromRecord, sameApp } from "../src/lib/score";
+import { CheckError } from "../src/lib/network";
+import { reportFromRecord, sameApp, type CheckRecord } from "../src/lib/score";
 
-async function refresh() {
-  const entries = await Promise.all(
-    apps.map(async (app) => {
-      const record = await inspectRecord(app.url);
-      if (!sameApp(record)) throw new Error("掲載先と異なるサイトへの転送を検出しました。");
-      console.log(app.name, reportFromRecord(record).score, record.passed.join(", "));
-      return [app.slug, record];
-    }),
-  );
-  await writeFile("src/data/checks.json", JSON.stringify(Object.fromEntries(entries), null, 2) + "\n");
+type Listing = { slug: string; name: string; url: string };
+type Records = Record<string, CheckRecord>;
+type Inspect = (url: string) => Promise<CheckRecord>;
+
+function equivalent(a: CheckRecord, b: CheckRecord) {
+  const content = (record: CheckRecord) => ({
+    ...record,
+    checkedAt: undefined,
+    passed: [...record.passed].sort(),
+  });
+  return isDeepStrictEqual(content(a), content(b));
 }
 
-refresh().catch(() => {
-  console.error("再確認に失敗したため、前回の記録を保持しました。");
-  process.exitCode = 1;
-});
+async function diagnose(app: Listing, previous: CheckRecord | undefined, inspect: Inspect) {
+  const origin = new URL(app.url).origin;
+  async function attempt() {
+    try {
+      return await inspect(app.url);
+    } catch (error) {
+      if (error instanceof CheckError && error.status < 500) return "取得拒否";
+      return "到達不能";
+    }
+  }
+
+  let result = await attempt();
+  if (result === "到達不能") result = await attempt();
+  if (typeof result === "string") return result;
+  if (result.inputOrigin !== origin || !sameApp(result)) return "診断先の不一致";
+
+  // 補助リクエストの失敗も未検出になるため、前回の合格項目が消えた場合は再現を確認する。
+  if (previous?.passed.some((key) => !result.passed.includes(key))) {
+    const confirmation = await attempt();
+    if (typeof confirmation === "string") return confirmation;
+    if (equivalent(previous, confirmation)) return previous;
+    if (!equivalent(result, confirmation)) return "再診断の結果が不一致";
+  }
+  return result;
+}
+
+function describe(before: CheckRecord | undefined, after: CheckRecord) {
+  const next = reportFromRecord(after);
+  if (!before) return `— → ${next.rank} | — → ${next.score} | 新規`;
+  const old = reportFromRecord(before);
+  const delta = next.score - old.score;
+  const diff = delta > 0 ? `+${delta}` : String(delta);
+  const changes: string[] = [];
+  if (old.rank !== next.rank) changes.push(delta < 0 ? "**ランク低下**" : "ランク上昇");
+  for (const item of old.items) {
+    if (item.passed && !after.passed.includes(item.id)) changes.push("−" + item.label);
+  }
+  for (const item of next.items) {
+    if (item.passed && !before.passed.includes(item.id)) changes.push("＋" + item.label);
+  }
+  if (!changes.length) changes.push(before === after ? "変更なし" : "診断の根拠・採点方式を更新");
+  return `${old.rank} → ${next.rank} | ${old.score} → ${next.score}（${diff}） | ${changes.join("、")}`;
+}
+
+export async function refresh(
+  listings: readonly Listing[],
+  previous: Records,
+  inspect: Inspect = inspectRecord,
+) {
+  const records = { ...previous };
+  const rows: string[] = [];
+  let updated = 0;
+  let failed = 0;
+  let incomplete = false;
+  for (const app of listings) {
+    const before = previous[app.slug];
+    if (before && (before.inputOrigin !== new URL(app.url).origin || !sameApp(before))) {
+      throw new Error("前回の診断対象が掲載先と一致しません。");
+    }
+    const result = await diagnose(app, before, inspect);
+    const name = app.name.replace(/[\r\n|]/g, " ");
+    if (typeof result === "string") {
+      failed++;
+      if (!before) incomplete = true;
+      const old = before && reportFromRecord(before);
+      rows.push(
+        `| ${name} | ${old?.rank ?? "—"} | ${old?.score ?? "—"} | **${result}**（${before ? "前回の記録を保持" : "前回記録なし"}） |`,
+      );
+      continue;
+    }
+    if (!before || !equivalent(before, result)) {
+      records[app.slug] = result;
+      updated++;
+    }
+    rows.push(`| ${name} | ${describe(before, records[app.slug])} |`);
+  }
+
+  const summary = [
+    "## 掲載アプリの再診断",
+    "",
+    `対象 ${listings.length}件 ・ 差分 ${updated}件 ・ 再確認が必要 ${failed}件`,
+    ...(incomplete ? ["", "**初回診断に失敗したアプリがあるため、全件の更新を見送りました。**"] : []),
+    "",
+    "| アプリ | ランク | スコア（増減） | 診断結果 |",
+    "| --- | --- | --- | --- |",
+    ...rows,
+    "",
+    "確認日時だけの変更は除外しています。診断結果と到達できなかった掲載先を確認してください。",
+  ].join("\n");
+  return {
+    records: incomplete ? previous : records,
+    changed: updated > 0 && !incomplete,
+    failed,
+    incomplete,
+    summary,
+  };
+}
+
+async function main() {
+  const path = "src/data/checks.json";
+  const previous: Records = JSON.parse(await readFile(path, "utf8"));
+  const run = await refresh(apps, previous);
+  console.log(run.summary);
+  if (run.incomplete || run.failed === apps.length) process.exitCode = 1;
+  if (!run.changed) return;
+  const temporary = path + "." + randomUUID();
+  try {
+    await writeFile(temporary, JSON.stringify(run.records, null, 2) + "\n", { flag: "wx" });
+    await rename(temporary, path);
+  } finally {
+    await rm(temporary, { force: true });
+  }
+}
+
+if (require.main === module) {
+  main().catch(() => {
+    console.error("再診断を完了できなかったため、前回の記録を保持しました。");
+    process.exitCode = 1;
+  });
+}
