@@ -1,5 +1,5 @@
 import { CheckCircle2, ChevronDown, CircleMinus, ShieldCheck } from "lucide-react";
-import type { Report } from "@/lib/score";
+import { sameApp, type Report } from "@/lib/score";
 import { checkedDate } from "@/lib/directory";
 
 export function Result({ report, compact = false }: { report: Report; compact?: boolean }) {
@@ -23,6 +23,23 @@ export function Result({ report, compact = false }: { report: Report; compact?: 
         </div>
       </div>
       <div className="px-5 sm:px-7">
+        <div className="space-y-2 border-b border-line py-4 text-sm">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+            {report.inputOrigin !== report.finalOrigin && (
+              <>
+                <dt className="text-muted">入力元</dt>
+                <dd className="wrap-anywhere">{report.inputOrigin}</dd>
+              </>
+            )}
+            <dt className="text-muted">採点先</dt>
+            <dd className="wrap-anywhere font-semibold">{report.finalOrigin}</dd>
+          </dl>
+          {!sameApp(report) && (
+            <p className="rounded-lg bg-amber-50 p-3 leading-relaxed text-amber-950">
+              別のサイトに転送されました。この点数は転送先の評価です。
+            </p>
+          )}
+        </div>
         <details open={!compact} className="group">
           <summary className="flex min-h-14 items-center justify-between gap-2 text-sm font-bold">
             根拠と改善方法（{report.items.filter((i) => i.passed).length}/{report.items.length}項目を確認）

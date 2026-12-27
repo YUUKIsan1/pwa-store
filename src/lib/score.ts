@@ -131,4 +131,9 @@ export function score(found: readonly string[]) {
   return { score: total, rank: rank(total), items };
 }
 
-export type Report = ReturnType<typeof score> & { checkedAt: string };
+export type Origins = { inputOrigin: string; finalOrigin: string };
+export type Report = ReturnType<typeof score> & Origins & { checkedAt: string };
+
+export function sameApp({ inputOrigin, finalOrigin }: Origins) {
+  return inputOrigin === finalOrigin || inputOrigin.replace(/^http:/, "https:") === finalOrigin;
+}

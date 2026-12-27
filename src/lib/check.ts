@@ -1,6 +1,6 @@
 import { Parser } from "htmlparser2";
 import { CheckError, fetchPage, parseUrl } from "./network";
-import { score, type Key } from "./score";
+import { score, type Key, type Report } from "./score";
 
 type Page = Awaited<ReturnType<typeof fetchPage>>;
 type Load = (url: string, signal: AbortSignal) => Promise<Page>;
@@ -12,7 +12,8 @@ function webLink(value: unknown, base: URL) {
 }
 
 function parseHtml(page: Page) {
-  let manifest: URL | undefined;
+  let base: URL | undefined;
+  let manifestHref: string | undefined;
   let link = "";
   let script = false;
   let worker = false;
@@ -20,8 +21,9 @@ function parseHtml(page: Page) {
   let terms = false;
   new Parser({
     onopentag(tag, attrs) {
+      if (tag === "base") base ??= webLink(attrs.href, page.url);
       if (tag === "link" && attrs.rel?.toLowerCase().split(/\s+/).includes("manifest")) {
-        manifest ??= webLink(attrs.href, page.url);
+        if (attrs.href?.trim()) manifestHref ??= attrs.href;
       }
       if (tag === "a" && !attrs.href?.startsWith("#") && webLink(attrs.href, page.url)) {
         link = attrs.href + " " + (attrs["aria-label"] ?? "");
@@ -43,7 +45,7 @@ function parseHtml(page: Page) {
       link = "";
     },
   }).end(page.body);
-  return { manifest, worker, privacy, terms };
+  return { manifest: webLink(manifestHref, base ?? page.url), worker, privacy, terms };
 }
 
 function manifestFields(file: Page | undefined, page: URL) {
@@ -103,7 +105,7 @@ function workerFile(file: Page | undefined, origin: string) {
   );
 }
 
-async function diagnose(input: string, load: Load, signal: AbortSignal) {
+async function diagnose(input: string, load: Load, signal: AbortSignal): Promise<Report> {
   const target = parseUrl(input.trim());
   const isHttp = target.protocol === "http:";
   const optional = async (url: URL) => {
@@ -121,7 +123,7 @@ async function diagnose(input: string, load: Load, signal: AbortSignal) {
   let page: Page;
   try {
     page = await load(target.href, signal);
-    redirected = isHttp && page.url.protocol === "https:";
+    redirected = isHttp && page.url.origin === secure.origin;
   } catch (error) {
     if (!isHttp || error instanceof CheckError) throw error;
     page = await load(secure.href, signal);
@@ -132,18 +134,23 @@ async function diagnose(input: string, load: Load, signal: AbortSignal) {
   if (html.privacy) found.push("privacy");
   if (html.terms) found.push("terms");
   const mixedContent = page.url.protocol === "https:" && html.manifest?.protocol === "http:";
+  const inputOrigin = target.origin;
+  const finalOrigin = page.url.origin;
+  // The redirect check belongs to the scored host. Reuse the original HTTP
+  // request only when it already tested that host.
+  const probeRedirect = page.url.protocol === "https:" && (!isHttp || target.host !== page.url.host);
   // Never send paths, queries or credentials from an HTTPS URL over plaintext HTTP.
   const [httpPage, manifest, sw, serviceWorker] = await Promise.all([
-    target.protocol === "https:" ? optional(new URL("http://" + target.host + "/")) : undefined,
+    probeRedirect ? optional(new URL("http://" + page.url.host + "/")) : undefined,
     mixedContent ? undefined : optional(html.manifest ?? new URL("/manifest.json", page.url)),
     html.worker ? undefined : optional(new URL("/sw.js", page.url)),
     html.worker ? undefined : optional(new URL("/service-worker.js", page.url)),
   ]);
-  if (redirected || httpPage?.url.protocol === "https:") found.push("redirect");
+  if (redirected || httpPage?.url.origin === finalOrigin) found.push("redirect");
   found.push(...manifestFields(manifest, page.url));
   if (html.worker || workerFile(sw, page.url.origin) || workerFile(serviceWorker, page.url.origin))
     found.push("worker");
-  return { ...score(found), checkedAt: new Date().toISOString() };
+  return { ...score(found), inputOrigin, finalOrigin, checkedAt: new Date().toISOString() };
 }
 
 export async function inspect(input: string, load: Load = fetchPage, signal = AbortSignal.timeout(6000)) {

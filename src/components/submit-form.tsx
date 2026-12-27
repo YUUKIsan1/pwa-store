@@ -1,15 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowUpRight, LoaderCircle, ScanLine } from "lucide-react";
 import { categories } from "@/data/apps";
-import { issueURL, type Submission } from "@/lib/submission";
+import { issueURL, publicUrl, type Submission } from "@/lib/submission";
 import { useCheck } from "./use-check";
 import { Result } from "./result";
 
 export function SubmitForm() {
   const { report, pending, error, check, reset } = useCheck();
   const [fields, setFields] = useState<Submission>({ url: "", name: "", category: "", description: "" });
+
+  const urlInput = useRef<HTMLInputElement>(null);
+  const url = publicUrl(fields.url);
+  const hasQuery = fields.url.split("#", 1)[0].includes("?");
+  const href = report && issueURL(fields, report);
 
   function bind(key: keyof Submission) {
     return {
@@ -30,7 +35,9 @@ export function SubmitForm() {
       className="space-y-5"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!pending && !report) check(fields.url);
+        if (pending || report || !url) return;
+        setFields({ ...fields, url });
+        check(url);
       }}
     >
       <fieldset disabled={pending} className="surface grid min-w-0 gap-5 p-5 text-sm font-bold sm:p-7">
@@ -39,6 +46,12 @@ export function SubmitForm() {
           <input
             className="field"
             type="url"
+            ref={urlInput}
+            aria-describedby="url-hint"
+            aria-invalid={Boolean(fields.url && !url)}
+            onBlur={() => {
+              if (fields.url.includes("#")) setFields({ ...fields, url: fields.url.split("#", 1)[0] });
+            }}
             placeholder="https://example.com"
             spellCheck={false}
             autoCapitalize="none"
@@ -46,6 +59,16 @@ export function SubmitForm() {
             {...bind("url")}
           />
         </label>
+        <p
+          id="url-hint"
+          className={`-mt-3 text-xs leading-5 font-normal ${fields.url && !url ? "text-red-800" : "text-muted"}`}
+        >
+          {hasQuery
+            ? "クエリを含まない公開URLを入力してください。「?」以降は申請できません。"
+            : fields.url && !url
+              ? "認証情報を含まない、標準ポートのHTTPまたはHTTPSのURLを入力してください。"
+              : "「#」以降は診断と申請から除きます。"}
+        </p>
         <label className="grid gap-2">
           アプリ名
           <input className="field" type="text" maxLength={60} {...bind("name")} />
@@ -79,7 +102,7 @@ export function SubmitForm() {
           </p>
         )}
         {!report && (
-          <button className="primary" type="submit">
+          <button className="primary disabled:cursor-not-allowed" type="submit" disabled={!url}>
             {pending ? <LoaderCircle size={19} className="animate-spin" /> : <ScanLine size={19} />}
             {pending ? "診断中…" : "安全性をチェックする"}
           </button>
@@ -88,13 +111,34 @@ export function SubmitForm() {
       {report && (
         <div className="space-y-4">
           <Result report={report} compact />
-          <p role="status" className="text-sm leading-6 text-muted">
-            診断が完了しました。次の画面に入力内容と結果が引き継がれます。GitHubでIssueを作成すると内容が公開されます。
-          </p>
-          <a className="primary w-full" href={issueURL(fields, report)} rel="noreferrer" target="_blank">
-            GitHubで申請内容を確認する
-            <ArrowUpRight size={20} />
-          </a>
+          {href ? (
+            <>
+              <p role="status" className="text-sm leading-6 text-muted">
+                診断が完了しました。次の画面に入力内容と結果が引き継がれます。GitHubでIssueを作成すると内容が公開されます。
+              </p>
+              <a className="primary w-full" href={href} rel="noreferrer" target="_blank">
+                GitHubで申請内容を確認する
+                <ArrowUpRight size={20} />
+              </a>
+            </>
+          ) : (
+            <>
+              <p role="status" className="text-sm leading-6 text-muted">
+                申請には転送先の公開URLで再診断が必要です。転送先を入力欄に反映し、必要なパスを追記してください。
+              </p>
+              <button
+                type="button"
+                className="primary w-full"
+                onClick={() => {
+                  reset();
+                  setFields({ ...fields, url: new URL(report.finalOrigin).href });
+                  urlInput.current?.focus();
+                }}
+              >
+                転送先を入力欄に反映
+              </button>
+            </>
+          )}
         </div>
       )}
     </form>

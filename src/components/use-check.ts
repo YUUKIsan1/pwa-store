@@ -20,7 +20,7 @@ export function useCheck() {
       const response = await fetch("/api/check", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: url.trim() }),
+        body: JSON.stringify({ url: url.trim().split("#", 1)[0] }),
         signal: AbortSignal.timeout(12000),
       });
       const data = await response.json();

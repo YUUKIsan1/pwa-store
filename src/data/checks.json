@@ -1,6 +1,8 @@
 {
   "renote": {
-    "checkedAt": "2026-12-27T05:28:21.062Z",
+    "checkedAt": "2026-12-27T05:51:57.931Z",
+    "inputOrigin": "https://re-note-bate-frontend.vercel.app",
+    "finalOrigin": "https://re-note-bate-frontend.vercel.app",
     "passed": [
       "https",
       "redirect",
@@ -18,7 +20,9 @@
     ]
   },
   "squoosh": {
-    "checkedAt": "2026-12-27T05:28:21.059Z",
+    "checkedAt": "2026-12-27T05:51:57.616Z",
+    "inputOrigin": "https://squoosh.app",
+    "finalOrigin": "https://squoosh.app",
     "passed": [
       "https",
       "redirect",
@@ -33,7 +37,9 @@
     ]
   },
   "excalidraw": {
-    "checkedAt": "2026-12-27T05:28:19.805Z",
+    "checkedAt": "2026-12-27T05:51:56.995Z",
+    "inputOrigin": "https://excalidraw.com",
+    "finalOrigin": "https://excalidraw.com",
     "passed": [
       "https",
       "redirect",
