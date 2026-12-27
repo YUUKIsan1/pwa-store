@@ -4,6 +4,26 @@ import { score, type Key, type Report } from "./score";
 
 type Page = Awaited<ReturnType<typeof fetchPage>>;
 type Load = (url: string, signal: AbortSignal) => Promise<Page>;
+type Probe = (url: URL) => Promise<Page | undefined>;
+
+const trackingDomains = [
+  "google-analytics.com",
+  "googletagmanager.com",
+  "doubleclick.net",
+  "googlesyndication.com",
+  "googleadservices.com",
+  "connect.facebook.net",
+  "analytics.tiktok.com",
+  "hotjar.com",
+  "clarity.ms",
+  "cdn.segment.com",
+  "analytics.twitter.com",
+  "static.ads-twitter.com",
+];
+
+function mime(file: Page) {
+  return file.headers["content-type"]?.split(";")[0].trim().toLowerCase();
+}
 
 function webLink(value: unknown, base: URL) {
   if (typeof value !== "string" || !value.trim() || !URL.canParse(value, base)) return;
@@ -16,11 +36,15 @@ function parseHtml(page: Page) {
   let manifestHref: string | undefined;
   let link = "";
   let script = false;
+  const hosts = new Set<string>();
+  const ownHost = page.url.hostname.replace(/\.+$/, "");
+  let isHtml = mime(page) === "text/html" || mime(page) === "application/xhtml+xml";
   let worker = false;
   let privacy = false;
   let terms = false;
   new Parser({
     onopentag(tag, attrs) {
+      if (tag === "html") isHtml = true;
       if (tag === "base") base ??= webLink(attrs.href, page.url);
       if (tag === "link" && attrs.rel?.toLowerCase().split(/\s+/).includes("manifest")) {
         if (attrs.href?.trim()) manifestHref ??= attrs.href;
@@ -30,6 +54,9 @@ function parseHtml(page: Page) {
       }
       if (tag === "script") {
         script = true;
+        isHtml = true;
+        const host = webLink(attrs.src, base ?? page.url)?.hostname.replace(/\.+$/, "");
+        if (host && host !== ownHost) hosts.add(host);
         if (/\/?registerSW\.js(?:[?#]|$)/i.test(attrs.src ?? "")) worker = true;
       }
     },
@@ -45,10 +72,93 @@ function parseHtml(page: Page) {
       link = "";
     },
   }).end(page.body);
-  return { manifest: webLink(manifestHref, base ?? page.url), worker, privacy, terms };
+  // Report only known domain names. Never request scripts or expose their query strings.
+  const sources = [...hosts];
+  const trackers = trackingDomains.filter((domain) =>
+    sources.some((host) => host === domain || host.endsWith("." + domain)),
+  );
+  return {
+    manifest: webLink(manifestHref, base ?? page.url),
+    worker,
+    privacy,
+    terms,
+    scripts: { isHtml, count: hosts.size, trackers },
+  };
 }
 
-function manifestFields(file: Page | undefined, page: URL) {
+function isImage(file: Page) {
+  const { body } = file;
+  switch (mime(file)) {
+    case "image/png":
+      return body.startsWith("\x89PNG\r\n\x1a\n");
+    case "image/jpeg":
+      return body.startsWith("\xff\xd8\xff");
+    case "image/gif":
+      return /^GIF8[79]a/.test(body);
+    case "image/webp":
+      return body.startsWith("RIFF") && body.slice(8, 12) === "WEBP";
+    case "image/avif":
+      return /^ftypavi[fs]/.test(body.slice(4, 12));
+    case "image/x-icon":
+    case "image/vnd.microsoft.icon":
+      return body.startsWith("\x00\x00\x01\x00");
+    case "image/svg+xml": {
+      const prefix = body.slice(0, 4096).replace(/<!--[\s\S]*?-->/g, "");
+      return /^\s*(?:<\?xml[^>]*>\s*)?<svg(?:\s|\/?>)/.test(prefix);
+    }
+    default:
+      return false;
+  }
+}
+
+async function checkIcons(icons: unknown, manifest: URL, page: URL, probe: Probe) {
+  if (!Array.isArray(icons) || !icons.length) return;
+  const results = await Promise.all(
+    icons.slice(0, 2).map(async (icon) => {
+      const src = webLink(icon?.src, manifest);
+      if (
+        !src ||
+        (src.protocol === "http:" && (page.protocol === "https:" || manifest.protocol === "https:"))
+      )
+        return "無効なURL";
+      const file = await probe(src);
+      if (!file || file.status !== 200) return "取得失敗";
+      return isImage(file) ? null : "画像以外または未対応の形式";
+    }),
+  );
+  const failures = results.filter(Boolean);
+  const summary =
+    "先頭" + results.length + "件中" + (results.length - failures.length) + "件を画像として確認しました。";
+  return { passed: failures.length === 0, evidence: summary + [...new Set(failures)].join("、") };
+}
+
+function validSecurityTxt(file: Page | undefined, origin: string) {
+  if (!file || file.status !== 200 || file.url.origin !== origin || mime(file) !== "text/plain") return false;
+  const lines = file.body.split(/\r?\n/).map((line) => line.trim());
+  const expires = lines.filter((line) => /^Expires:/i.test(line));
+  if (expires.length !== 1) return false;
+  const date = expires[0].slice("Expires:".length).trim();
+  if (
+    !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/i.test(date) ||
+    !(Date.parse(date) > Date.now())
+  )
+    return false;
+  return lines.some((line) => {
+    const contact = /^Contact:\s*(\S+)$/i.exec(line)?.[1];
+    if (!contact) return false;
+    return (
+      /^(?:mailto:[^@\s]+@[^@\s]+|tel:\+?\d[\d-]*)$/i.test(contact) ||
+      (/^https:\/\//i.test(contact) && !!webLink(contact, file.url))
+    );
+  });
+}
+
+async function manifestFields(
+  file: Page | undefined,
+  page: URL,
+  probe: Probe,
+  details: Partial<Record<Key, string>>,
+) {
   const found: Key[] = [];
   if (!file) return found;
   let data;
@@ -60,12 +170,9 @@ function manifestFields(file: Page | undefined, page: URL) {
   if (!data || typeof data !== "object" || Array.isArray(data)) return found;
   found.push("manifest");
   if (typeof data.name === "string" && data.name.trim()) found.push("name");
-  if (
-    Array.isArray(data.icons) &&
-    data.icons.some((icon: { src?: unknown } | null) => webLink(icon?.src, file.url))
-  ) {
-    found.push("icons");
-  }
+  const icons = await checkIcons(data.icons, file.url, page, probe);
+  if (icons) details.icons = icons.evidence;
+  if (icons?.passed) found.push("icons");
   if (["standalone", "minimal-ui"].includes(data.display)) found.push("display");
   if (webLink(data.start_url, file.url)?.origin === page.origin) found.push("start");
   if (webLink(data.serviceworker?.src, file.url)?.origin === page.origin) found.push("worker");
@@ -109,6 +216,7 @@ async function diagnose(input: string, load: Load, signal: AbortSignal): Promise
   const target = parseUrl(input.trim());
   const isHttp = target.protocol === "http:";
   const optional = async (url: URL) => {
+    if (signal.aborted) return;
     const limit = AbortSignal.any([signal, AbortSignal.timeout(3000)]);
     return Promise.race([
       load(url.href, limit).catch(() => undefined),
@@ -134,6 +242,16 @@ async function diagnose(input: string, load: Load, signal: AbortSignal): Promise
   }
   const html = parseHtml(page);
   const found = headerFields(page);
+  const { isHtml, count, trackers } = html.scripts;
+  const tracking = trackers.length
+    ? "広告・追跡に使われる配信元として " + trackers.join("、") + " を検出しました。"
+    : "確認対象の広告・追跡ドメインは未検出です。";
+  const details: Partial<Record<Key, string>> = {
+    scripts: isHtml
+      ? "外部スクリプトの参照先は" + count + "ドメイン。" + tracking
+      : "HTMLとして確認できませんでした。",
+  };
+  if (isHtml && !trackers.length) found.push("scripts");
   if (html.privacy) found.push("privacy");
   if (html.terms) found.push("terms");
   const mixedContent = page.url.protocol === "https:" && html.manifest?.protocol === "http:";
@@ -143,17 +261,23 @@ async function diagnose(input: string, load: Load, signal: AbortSignal): Promise
   // request only when it already tested that host.
   const probeRedirect = page.url.protocol === "https:" && (!isHttp || target.host !== page.url.host);
   // Never send paths, queries or credentials from an HTTPS URL over plaintext HTTP.
-  const [httpPage, manifest, sw, serviceWorker] = await Promise.all([
+  const [httpPage, manifest, sw, serviceWorker, security] = await Promise.all([
     probeRedirect ? optional(new URL("http://" + page.url.host + "/")) : undefined,
-    mixedContent ? undefined : optional(html.manifest ?? new URL("/manifest.json", page.url)),
+    mixedContent
+      ? []
+      : optional(html.manifest ?? new URL("/manifest.json", page.url)).then((file) =>
+          manifestFields(file, page.url, optional, details),
+        ),
     html.worker ? undefined : optional(new URL("/sw.js", page.url)),
     html.worker ? undefined : optional(new URL("/service-worker.js", page.url)),
+    page.url.protocol === "https:" ? optional(new URL("/.well-known/security.txt", page.url)) : undefined,
   ]);
   if (redirected || httpPage?.url.origin === finalOrigin) found.push("redirect");
-  found.push(...manifestFields(manifest, page.url));
+  found.push(...manifest);
+  if (validSecurityTxt(security, finalOrigin)) found.push("securityTxt");
   if (html.worker || workerFile(sw, page.url.origin) || workerFile(serviceWorker, page.url.origin))
     found.push("worker");
-  return { ...score(found), inputOrigin, finalOrigin, checkedAt: new Date().toISOString() };
+  return { ...score(found, details), inputOrigin, finalOrigin, checkedAt: new Date().toISOString() };
 }
 
 export async function inspect(input: string, load: Load = fetchPage, signal = AbortSignal.timeout(6000)) {

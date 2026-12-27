@@ -120,3 +120,55 @@ test("DNS64 may return a different public CDN edge, but never a translated priva
   assert.equal((await target(["64:ff9b::d8c6:4f43", "216.198.79.3"])).address, "216.198.79.3");
   await assert.rejects(target(["64:ff9b::a00:1", "216.198.79.3"]));
 });
+
+test("icon and security.txt requests enforce the same DNS and redirect checks as the document", async () => {
+  const { inspect } = await import("../src/lib/check");
+  const requests: string[] = [];
+  const lookups: string[] = [];
+  const send: Transport = async ({ url }) => {
+    requests.push(url.href);
+    if (url.pathname === "/manifest.json")
+      return {
+        status: 200,
+        headers: {},
+        body: JSON.stringify({
+          icons: [{ src: "https://internal-icon.test/icon.svg" }, { src: "/icon.png" }],
+        }),
+      };
+    if (url.pathname === "/icon.png" || url.pathname === "/.well-known/security.txt")
+      return { status: 302, headers: { location: "https://blocked.test/" }, body: "" };
+    return {
+      status: 200,
+      headers: { "content-type": "text/html" },
+      body: '<script src="https://internal-script.test/js"></script>',
+    };
+  };
+  const report = await inspect("https://example.test/", (url, signal) =>
+    fetchPage(
+      url,
+      signal,
+      async (host) => {
+        lookups.push(host);
+        return host === "example.test" ? ["1.1.1.1"] : ["192.168.1.1"];
+      },
+      send,
+    ),
+  );
+  assert.ok(lookups.includes("internal-icon.test"));
+  assert.equal(lookups.filter((h) => h === "blocked.test").length, 2);
+  assert.ok(!lookups.includes("internal-script.test"));
+  assert.ok(requests.every((url) => new URL(url).hostname === "example.test"));
+  assert.equal(report.items.find((item) => item.id === "icons")?.passed, false);
+  assert.equal(report.items.find((item) => item.id === "securityTxt")?.passed, false);
+});
+
+test("binary icon signatures survive split chunks and enforce the 1 MB limit before decoding", async () => {
+  const png = Buffer.from("89504e470d0a1a0a", "hex");
+  async function* data(extra: number) {
+    yield png.subarray(0, 1);
+    yield png.subarray(1);
+    yield Buffer.alloc(extra);
+  }
+  assert.equal(await readBody(data(0), undefined, "latin1"), "\x89PNG\r\n\x1a\n");
+  await assert.rejects(readBody(data(1_000_001 - png.length), undefined, "latin1"), { status: 413 });
+});
