@@ -108,7 +108,11 @@ export default function PolicyPage() {
       <section className="rounded-2xl bg-blue-50 p-5 sm:p-7">
         <h2 className="text-lg font-bold">掲載審査と通報後の対応</h2>
         <p className="mt-2 text-sm leading-7">
-          掲載前に運営が申請内容と診断結果を確認します。通報を受けた場合は対象のURLと指摘内容を調べます。改ざんやフィッシングなどの危険が疑われる場合は掲載を一時的に非公開にし、問題の解消を確認してから再掲載します。
+          申請時の自動診断は、公開ページの設定を決められた基準で採点します。スコアが高くても自動では掲載されません。
+          運営が掲載先を再診断し、提供元や紹介文、実際の動作などを確認して掲載の可否を判断します。
+        </p>
+        <p className="mt-3 text-sm leading-7">
+          通報を受けた場合は対象のURLと指摘内容を調べます。改ざんやフィッシングなどの危険が疑われる場合は掲載を一時的に非公開にし、問題の解消を確認してから再掲載します。
         </p>
         <p className="mt-3 text-sm leading-7">不審なページは開き直さず、分かる範囲でお知らせください。</p>
         <Link href="/report" className="primary mt-4 w-full text-sm sm:w-auto">
