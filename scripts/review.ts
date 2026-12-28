@@ -1,3 +1,4 @@
+import { createInterface } from "node:readline";
 import { inspect } from "../src/lib/check";
 import { sameApp, type Report } from "../src/lib/score";
 import { publicUrl } from "../src/lib/submission";
@@ -53,15 +54,40 @@ export async function reviewSubmission(
   };
 }
 
-if (require.main === module) {
-  const args = process.argv.slice(2);
-  if (args.length !== 1) {
-    console.error("使い方　npm run review -- <公開URL>");
-    process.exitCode = 1;
-  } else {
-    reviewSubmission(args[0]).then(({ status, summary }) => {
-      console.log(summary);
-      if (status === "hold") process.exitCode = 1;
-    });
+// npm records command arguments before validation. Only read the URL after startup.
+async function readSubmission() {
+  if (process.argv.length !== 2) return;
+  const { stdin } = process;
+  const lines = createInterface({ input: stdin, terminal: stdin.isTTY, crlfDelay: Infinity });
+  if (stdin.isTTY) console.error("公開URLを1件入力してEnterを押してください（入力は表示されません）。");
+  let input: string | undefined;
+  try {
+    for await (const line of lines) {
+      if (input !== undefined) return;
+      input = line;
+      if (stdin.isTTY) break;
+    }
+    return input;
+  } finally {
+    lines.close();
   }
+}
+
+async function main() {
+  const input = await readSubmission();
+  if (!input?.trim()) {
+    console.error("使い方　npm run review を引数なしで起動し、標準入力に公開URLを1行だけ入力してください。");
+    process.exitCode = 1;
+    return;
+  }
+  const { status, summary } = await reviewSubmission(input);
+  console.log(summary);
+  if (status === "hold") process.exitCode = 1;
+}
+
+if (require.main === module) {
+  main().catch(() => {
+    console.error("掲載保留　入力または再診断中にエラーが発生しました。");
+    process.exitCode = 1;
+  });
 }

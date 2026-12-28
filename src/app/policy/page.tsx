@@ -109,6 +109,7 @@ export default function PolicyPage() {
         <h2 className="text-lg font-bold">掲載審査と通報後の対応</h2>
         <p className="mt-2 text-sm leading-7">
           申請時の自動診断は、公開ページの設定を決められた基準で採点します。スコアが高くても自動では掲載されません。
+          診断後、申請者がGitHubで公開Issueを作成すると、運営に申請が届きます。
           運営が掲載先を再診断し、提供元や紹介文、実際の動作などを確認して掲載の可否を判断します。
         </p>
         <p className="mt-3 text-sm leading-7">
