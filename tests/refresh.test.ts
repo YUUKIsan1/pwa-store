@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
-import { refresh } from "../scripts/refresh";
+import { refresh, reviewOutput } from "../scripts/refresh";
 import { CheckError } from "../src/lib/network";
 import { rules, type CheckRecord } from "../src/lib/score";
 
@@ -33,6 +33,7 @@ test("reports rank drops, lost checks and signed score differences in both direc
   assert.match(run.summary, /Example.*A → B.*100 → 75.*-25.*ランク低下.*HSTS/);
   assert.match(run.summary, /Another.*D → A.*15 → 100.*\+85.*ランク上昇/);
   assert.equal(previous.example, good);
+  assert.equal(reviewOutput(run), "needs_review=false\n");
 });
 
 test("ignores a new timestamp and detection order but includes evidence changes at the same score", async () => {
@@ -66,7 +67,36 @@ test("one unavailable app keeps its previous record while other updates survive"
   assert.deepEqual(run.records.example, good);
   assert.deepEqual(run.records.another, record(another.url));
   assert.match(run.summary, /Example.*到達不能.*前回/);
+  assert.equal(reviewOutput(run), "needs_review=true\n");
   assert.doesNotMatch(run.summary, /secret|never-print/);
+});
+
+test("a partial failure is visible without a score diff and prioritizes destination changes", async () => {
+  const third = { slug: "third", name: "Third", url: "https://third.test" };
+  const previous = { example: good, another: record(another.url), third: record(third.url) };
+  const run = await refresh([app, another, third], previous, async (url) => {
+    if (url === another.url) return { ...previous.another, finalOrigin: "https://different.test" };
+    if (url === third.url) throw new CheckError(504, "private");
+    return good;
+  });
+  assert.equal(run.changed, false);
+  assert.deepEqual(run.records, previous);
+  assert.equal(run.failed, 2);
+  assert.equal(reviewOutput(run), "needs_review=true\n");
+  assert.match(run.summary, /Another.*優先確認.*診断先の不一致/);
+  assert.match(run.summary, /Third.*到達不能.*2026-12-27T00:00:00.000Z/);
+  assert.doesNotMatch(run.summary, /different\.test|private/);
+});
+
+test("a total outage retains all records and reports one review flag", async () => {
+  const previous = { example: good, another: record(another.url) };
+  const run = await refresh([app, another], previous, async () => {
+    throw new CheckError(502, "unavailable");
+  });
+  assert.equal(run.failed, 2);
+  assert.equal(run.changed, false);
+  assert.deepEqual(run.records, previous);
+  assert.equal(reviewOutput(run), "needs_review=true\n");
 });
 
 test("a single timeout or one missing optional resource cannot erase a passing result", async () => {

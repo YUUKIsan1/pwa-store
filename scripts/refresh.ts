@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readFile, rename, rm, writeFile } from "node:fs/promises";
+import { appendFile, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
 import { apps } from "../src/data/apps";
 import { inspectRecord } from "../src/lib/check";
@@ -87,8 +87,10 @@ export async function refresh(
       failed++;
       if (!before) incomplete = true;
       const old = before && reportFromRecord(before);
+      const reason = result === "診断先の不一致" ? "優先確認・診断先の不一致" : result;
+      const retained = before ? `前回の記録を保持・記録日時 ${before.checkedAt}` : "前回記録なし";
       rows.push(
-        `| ${name} | ${old?.rank ?? "—"} | ${old?.score ?? "—"} | **${result}**（${before ? "前回の記録を保持" : "前回記録なし"}） |`,
+        `| ${name} | ${old?.rank ?? "—"} | ${old?.score ?? "—"} | **${reason}**（${retained}） |`,
       );
       continue;
     }
@@ -103,6 +105,7 @@ export async function refresh(
     "## 掲載アプリの再診断",
     "",
     `対象 ${listings.length}件 ・ 差分 ${updated}件 ・ 再確認が必要 ${failed}件`,
+    ...(failed ? ["", "**要確認**　記録を保持したアプリの点数は今回の診断結果ではありません。"] : []),
     ...(incomplete ? ["", "**初回診断に失敗したアプリがあるため、全件の更新を見送りました。**"] : []),
     "",
     "| アプリ | ランク | スコア（増減） | 診断結果 |",
@@ -120,11 +123,17 @@ export async function refresh(
   };
 }
 
+// Only pass a fixed flag to Actions. Keep site data and failure details out of workflow commands.
+export function reviewOutput(run: { failed: number }) {
+  return `needs_review=${run.failed > 0}\n`;
+}
+
 async function main() {
   const path = "src/data/checks.json";
   const previous: Records = JSON.parse(await readFile(path, "utf8"));
   const run = await refresh(apps, previous);
   console.log(run.summary);
+  if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, reviewOutput(run));
   if (run.incomplete || run.failed === apps.length) process.exitCode = 1;
   if (!run.changed) return;
   const temporary = path + "." + randomUUID();
