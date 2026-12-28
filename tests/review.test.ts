@@ -53,7 +53,7 @@ test("npm run review keeps rejected input and removed fragments out of output an
   }
 });
 
-test("the CLI rejects missing input, more than one line and positional arguments", () => {
+test("the CLI rejects missing input, multi-line non-interactive input and positional arguments", () => {
   for (const { input, args } of [
     { input: "", args: [] },
     { input: origin + "/app\n" + origin + "/app\n", args: [] },

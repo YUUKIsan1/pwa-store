@@ -59,7 +59,10 @@ async function readSubmission() {
   if (process.argv.length !== 2) return;
   const { stdin } = process;
   const lines = createInterface({ input: stdin, terminal: stdin.isTTY, crlfDelay: Infinity });
-  if (stdin.isTTY) console.error("公開URLを1件入力してEnterを押してください（入力は表示されません）。");
+  if (stdin.isTTY) {
+    console.error("公開URLを1件入力してEnterを押してください。入力中の文字は表示されません。");
+    console.error("複数行を貼り付けた場合は、先頭行だけを診断します。");
+  }
   let input: string | undefined;
   try {
     for await (const line of lines) {
