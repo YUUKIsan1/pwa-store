@@ -11,14 +11,18 @@ export function lastCheck(app: App) {
   return reportFromRecord(record);
 }
 
+const dateFormat = new Intl.DateTimeFormat("ja-JP", {
+  timeZone: "Asia/Tokyo",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
 export function checkedDate(time: string) {
-  return new Intl.DateTimeFormat("ja-JP", {
-    timeZone: "Asia/Tokyo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date(time));
+  return dateFormat.format(new Date(time));
 }
+
+export const pageSize = 12;
 
 export type DirectoryFilters = {
   category?: string;
@@ -48,19 +52,25 @@ function parseQuery(term: string) {
   };
 }
 
-const searchIndex = apps.map((app) => ({
-  app,
-  text: normalize([
-    app.name,
-    app.tagline,
-    app.description,
-    app.category,
-    app.url,
-    app.gettingStarted,
-    ...app.tags.map((tag) => `#${tag}`),
-    ...app.keywords,
-  ].join(" ")),
-}));
+// 診断の展開と検索対象の正規化は入力のたびに繰り返さない。
+export function buildSearchIndex(source: readonly App[]) {
+  return source.map((app) => {
+    const { score, rank, checkedAt } = lastCheck(app);
+    const text = normalize([
+      app.name,
+      app.tagline,
+      app.description,
+      app.category,
+      app.url,
+      app.gettingStarted,
+      ...app.tags.map((tag) => `#${tag}`),
+      ...app.keywords,
+    ].join(" "));
+    return { app: { ...app, score, rank, checkedAt }, text };
+  });
+}
+
+const searchIndex = buildSearchIndex(apps);
 
 export function filterApps({
   category = "すべて",
@@ -70,10 +80,11 @@ export function filterApps({
   noLogin,
   free,
   saved,
-}: DirectoryFilters = {}) {
+}: DirectoryFilters = {}, index = searchIndex) {
   const query = parseQuery(term);
-  const results = searchIndex
+  const results = index
     .filter(({ app, text }) => {
+      if (rank !== "all" && rank !== app.rank) return false;
       if (saved && !saved.has(app.slug)) return false;
       if (category !== "すべて" && category !== app.category) return false;
       const usage = verifiedUsage[app.slug];
@@ -81,11 +92,7 @@ export function filterApps({
       if ((free || query.free) && !usage?.free) return false;
       return query.words.every((word) => text.includes(word));
     })
-    .map(({ app }) => {
-      const { score, rank, checkedAt } = lastCheck(app);
-      return { ...app, score, rank, checkedAt };
-    })
-    .filter((app) => rank === "all" || rank === app.rank);
+    .map(({ app }) => app);
   if (order === "score") results.sort((a, b) => b.score - a.score);
   return results;
 }

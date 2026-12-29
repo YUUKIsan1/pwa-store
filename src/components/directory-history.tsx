@@ -10,6 +10,7 @@ import type { DirectoryFilters } from "@/lib/directory";
 export type DirectoryView = Required<Omit<DirectoryFilters, "saved">> & {
   tab: "おすすめ" | "すべて" | "保存済み";
   filtersOpen: boolean;
+  limit?: number;
 };
 
 let pendingDetail: App["slug"] | undefined;

@@ -49,6 +49,7 @@ export function AppCard({ app, variant, saved, onSave, onDetails }: CardProps) {
         <div className="min-w-0 flex-1">
           <h3 className="text-base leading-snug font-bold tracking-tight max-[360px]:text-sm sm:text-lg">
             <Link
+              id={`detail-${app.slug}`}
               href={`/apps/${app.slug}`}
               onNavigate={onDetails}
               prefetch={false}

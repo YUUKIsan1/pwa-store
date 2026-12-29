@@ -447,5 +447,156 @@
     "inputOrigin": "https://stackedit.io",
     "finalOrigin": "https://stackedit.io",
     "checkedAt": "2026-12-29T03:21:43.670Z"
+  },
+  "desmos": {
+    "version": 2,
+    "passed": [
+      "https",
+      "scripts",
+      "redirect",
+      "manifest",
+      "icons"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 0,
+        "trackers": []
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://www.desmos.com",
+    "finalOrigin": "https://www.desmos.com",
+    "checkedAt": "2026-12-29T03:21:48.076Z"
+  },
+  "carbon": {
+    "version": 2,
+    "passed": [
+      "https",
+      "hsts",
+      "nosniff",
+      "referrer",
+      "frame",
+      "privacy",
+      "terms",
+      "redirect",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start",
+      "worker"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 2,
+        "trackers": [
+          "googletagmanager.com"
+        ]
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://carbon.now.sh",
+    "finalOrigin": "https://carbon.now.sh",
+    "checkedAt": "2026-12-29T03:21:52.244Z"
+  },
+  "regex101": {
+    "version": 2,
+    "passed": [
+      "https",
+      "csp",
+      "nosniff",
+      "referrer",
+      "frame",
+      "scripts",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start",
+      "worker"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 1,
+        "trackers": []
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://regex101.com",
+    "finalOrigin": "https://regex101.com",
+    "checkedAt": "2026-12-29T03:21:54.461Z"
+  },
+  "osm": {
+    "version": 2,
+    "passed": [
+      "https",
+      "hsts",
+      "csp",
+      "nosniff",
+      "referrer",
+      "frame",
+      "scripts",
+      "terms",
+      "redirect",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start",
+      "securityTxt"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 0,
+        "trackers": []
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://www.openstreetmap.org",
+    "finalOrigin": "https://www.openstreetmap.org",
+    "checkedAt": "2026-12-29T03:21:47.845Z"
+  },
+  "lichess": {
+    "version": 2,
+    "passed": [
+      "https",
+      "hsts",
+      "frame",
+      "scripts",
+      "privacy",
+      "terms",
+      "redirect",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start",
+      "securityTxt"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 0,
+        "trackers": []
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://lichess.org",
+    "finalOrigin": "https://lichess.org",
+    "checkedAt": "2026-12-29T03:21:56.060Z"
   }
 }

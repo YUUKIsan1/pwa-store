@@ -4,6 +4,7 @@ import test from "node:test";
 import sources from "../docs/catalog-sources.json";
 import { validateListings } from "../scripts/catalog";
 import { apps, categories, featuredSlug } from "../src/data/apps";
+import { observations } from "../src/data/app-details";
 import { verifiedUsage } from "../src/data/usage";
 import checks from "../src/data/checks.json";
 import { filterApps, lastCheck } from "../src/lib/directory";
@@ -117,6 +118,20 @@ test("queries find apps by purpose, alternative names and combinations of terms"
   assert.deepEqual(search("メモを取りたい"), ["renote"]);
   assert.deepEqual(search("タイピング　練習したい"), ["monkeytype"]);
   assert.deepEqual(search("グラフを描きたい"), ["geogebra"]);
+});
+
+test("new tasks lead to the reviewed app even beyond the first page", () => {
+  const tasks = {
+    "ＰＤＦを結合したい": "bentopdf", "画像をPDFにしたい": "pdf24", "ドット絵を描きたい": "jspaint",
+    "集中タイマー": "pomofocus", "Markdownを書きたい": "stackedit", "関数電卓": "desmos",
+    "コードを画像にしたい": "carbon", "正規表現": "regex101", "地図を見たい": "osm", "チェスを学びたい": "lichess",
+  };
+  for (const [term, slug] of Object.entries(tasks)) {
+    const app = filterApps({ term, noLogin: true, free: true }).find((app) => app.slug === slug);
+    assert.ok(app, term);
+    assert.ok(observations[app.slug]?.action);
+    assert.ok(verifiedUsage[app.slug]?.scope);
+  }
 });
 
 test("usage labels have dated evidence, and unverified fields never pass a usage filter", () => {

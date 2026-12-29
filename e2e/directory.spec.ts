@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { apps } from "../src/data/apps";
-import { lastCheck } from "../src/lib/directory";
+import { lastCheck, pageSize } from "../src/lib/directory";
 
 function directory(page: Page) {
   const root = page.getByRole("region", { name: "すぐに使えるWebアプリ" });
@@ -45,7 +45,7 @@ test("saved count and contents survive reload, and removing the last app leads b
   await back.press("Enter");
   await expect(ui.all).toBeFocused();
   await expect(ui.all).toHaveAttribute("aria-selected", "true");
-  await expect(ui.names).toHaveText(apps.map((app) => app.name));
+  await expect(ui.names).toHaveText(apps.slice(0, pageSize).map((app) => app.name));
   await page.reload();
   await ui.saved.click();
   await expect(ui.empty).toBeVisible();

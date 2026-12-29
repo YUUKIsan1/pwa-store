@@ -107,6 +107,41 @@ export const verifiedUsage: Partial<Record<App["slug"], VerifiedUsage>> = {
     noLogin: true,
     free: true,
   },
+  desmos: {
+    scope: "関数電卓での計算",
+    source: "https://www.desmos.com/scientific",
+    checkedOn: "2026-12-29",
+    noLogin: true,
+    free: true,
+  },
+  carbon: {
+    scope: "コードのプレビュー",
+    source: "https://carbon.now.sh/",
+    checkedOn: "2026-12-29",
+    noLogin: true,
+    free: true,
+  },
+  regex101: {
+    scope: "正規表現のテスト",
+    source: "https://regex101.com/",
+    checkedOn: "2026-12-29",
+    noLogin: true,
+    free: true,
+  },
+  osm: {
+    scope: "地図の閲覧",
+    source: "https://www.openstreetmap.org/",
+    checkedOn: "2026-12-29",
+    noLogin: true,
+    free: true,
+  },
+  lichess: {
+    scope: "チェスの入門問題",
+    source: "https://lichess.org/learn",
+    checkedOn: "2026-12-29",
+    noLogin: true,
+    free: true,
+  },
 };
 
 export function usageLabels(slug: App["slug"]) {

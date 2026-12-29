@@ -10,6 +10,7 @@
     "review": "node --import tsx scripts/review.ts",
     "moderate": "node --import tsx scripts/moderate.ts",
     "refresh": "node --import tsx scripts/refresh.ts",
+    "benchmark:catalog": "NODE_ENV=production node --import tsx scripts/benchmark-catalog.tsx",
     "test:e2e": "playwright test"
   },
   "dependencies": {

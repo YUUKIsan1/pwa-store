@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { apps } from "../src/data/apps";
+import { pageSize } from "../src/lib/directory";
+
+const initialCount = Math.min(pageSize, apps.length);
 
 test.use({ serviceWorkers: "block" });
 
@@ -47,6 +50,10 @@ test("each listing shows its destination and offers separate detail, save and la
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: `全${apps.length}件を見る` }).click();
+  await expect(page.getByRole("article")).toHaveCount(initialCount);
+  for (let count = initialCount; count < apps.length; count += pageSize) {
+    await page.getByRole("button", { name: /^さらに\d+件を表示/ }).click();
+  }
   await expect(page.getByRole("article")).toHaveCount(apps.length);
   for (const app of apps) {
     const card = page.getByRole("article").filter({ has: page.getByText(app.name, { exact: true }) });
@@ -67,17 +74,44 @@ test("each listing shows its destination and offers separate detail, save and la
   expect(wraps).toEqual([]);
 });
 
+test("search covers hidden cards and detail navigation restores the expanded list", async ({ page }) => {
+  await page.goto("/#directory");
+  const more = page.getByRole("button", { name: /^さらに\d+件を表示/ });
+  await more.press("Enter");
+  const next = apps[pageSize];
+  const link = page.getByRole("link", { name: next.name + "の詳細" });
+  await expect(link).toBeFocused();
+  await link.press("Enter");
+  await page.getByRole("link", { name: "アプリ一覧に戻る" }).click();
+  await expect(link).toBeVisible();
+  const search = page.getByRole("searchbox");
+  await search.fill("チェスを学びたい");
+  await expect(page.getByRole("heading", { level: 3 })).toHaveText(["Lichess"]);
+  await search.clear();
+  await expect(page.getByRole("article")).toHaveCount(initialCount);
+  await expect(more).toBeVisible();
+  await search.fill("ＰＤＦ　無料");
+  await expect(page.getByRole("heading", { level: 3 })).toHaveText(["BentoPDF", "PDF24 Tools"]);
+});
+
+test("the checker keeps a small sample and can diagnose any custom URL", async ({ page }) => {
+  await page.goto("/check");
+  const hero = page.getByRole("heading", { name: /安全チェッカー/ }).locator("..");
+  await expect(hero.getByRole("button")).toHaveText(["チェックする", "ReNote", "Squoosh", "Excalidraw", "BentoPDF"]);
+  await expect(page.getByLabel("診断するURL")).toBeEditable();
+});
+
 test("the directory link still reaches every app from details and the desktop menu", async ({ page }) => {
   await page.goto("/apps/devdocs");
   await page.getByRole("link", { name: "アプリ一覧に戻る" }).click();
   await expect(page).toHaveURL("/#directory");
-  await expect(page.getByRole("article")).toHaveCount(apps.length);
+  await expect(page.getByRole("article")).toHaveCount(initialCount);
   await page.getByRole("tab", { name: "おすすめ" }).click();
   await expect(page.getByRole("article")).toHaveCount(4);
   const menu = page.getByRole("link", { name: "アプリ一覧", exact: true });
   if (await menu.isVisible()) {
     await menu.click();
-    await expect(page.getByRole("article")).toHaveCount(apps.length);
+    await expect(page.getByRole("article")).toHaveCount(initialCount);
   }
 });
 
@@ -94,7 +128,7 @@ test("the header restores all apps after a search, including repeated visits to 
   await menu.click();
   await expect(page).toHaveURL("/#directory");
   await expect(search).toHaveValue("");
-  await expect(cards).toHaveCount(apps.length);
+  await expect(cards).toHaveCount(initialCount);
 
   await filters.click();
   await page.getByRole("button", { name: "デザイン", exact: true }).click();
@@ -106,7 +140,7 @@ test("the header restores all apps after a search, including repeated visits to 
   await menu.press("Enter");
   await expect(search).toHaveValue("");
   await expect(filters).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByRole("heading", { level: 3 })).toHaveText(apps.map((app) => app.name));
+  await expect(page.getByRole("heading", { level: 3 })).toHaveText(apps.slice(0, pageSize).map((app) => app.name));
   await expect(page.getByLabel("並び替え")).toHaveValue("recommended");
 });
 
@@ -120,7 +154,7 @@ for (const [link, path, heading] of [
     await page.goto("/");
     await page.getByRole("link", { name: "アプリ一覧", exact: true }).click();
     await expect(page).toHaveURL("/#directory");
-    await expect(page.getByRole("article")).toHaveCount(apps.length);
+    await expect(page.getByRole("article")).toHaveCount(initialCount);
 
     const title = page.getByRole("heading", { level: 1 });
     await page.getByRole("link", { name: link, exact: true }).click();
@@ -130,7 +164,7 @@ for (const [link, path, heading] of [
     await page.goBack();
     await expect(page).toHaveURL("/#directory");
     await expect(page.getByRole("tab", { name: /すべて/ })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("article")).toHaveCount(apps.length);
+    await expect(page.getByRole("article")).toHaveCount(initialCount);
 
     await page.goForward();
     await expect(page).toHaveURL(path);

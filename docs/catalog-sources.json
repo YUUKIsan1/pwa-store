@@ -58,5 +58,25 @@
   "stackedit": {
     "url": "https://stackedit.io/app",
     "icon": "https://stackedit.io/icon_192x192.eec0feaecc5bef1a499b3de11bde6b27.png"
+  },
+  "desmos": {
+    "url": "https://www.desmos.com/scientific",
+    "icon": "https://www.desmos.com/assets/pwa/icon-scientific-192x192.png"
+  },
+  "carbon": {
+    "url": "https://carbon.now.sh/",
+    "icon": "https://carbon.now.sh/static/brand/icon.png"
+  },
+  "regex101": {
+    "url": "https://regex101.com/",
+    "icon": "https://regex101.com/static/assets/icons/manifest-icon-192.maskable.png"
+  },
+  "osm": {
+    "url": "https://www.openstreetmap.org/",
+    "icon": "https://www.openstreetmap.org/assets/android-chrome-192x192-f970b9be3965dfda6ea9481b305c39b2ec794e296f802235e30d4671f0f896e1.png"
+  },
+  "lichess": {
+    "url": "https://lichess.org/",
+    "icon": "https://lichess.org/assets/logo/lichess-favicon-192.png"
   }
 }

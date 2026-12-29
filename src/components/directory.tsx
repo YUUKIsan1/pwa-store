@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowRight, Bookmark, Check, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
 import { apps, categories, featuredSlug, type App } from "@/data/apps";
-import { filterApps } from "@/lib/directory";
+import { filterApps, pageSize } from "@/lib/directory";
 import { AppCard } from "./app-card";
 import { currentResults, forgetResults, rememberResults, updateResults, type DirectoryView } from "./directory-history";
 import { openDirectoryEvent } from "./directory-link";
@@ -22,10 +22,12 @@ const picks = ["excalidraw", "photopea", featuredSlug] as const satisfies readon
 export function Directory() {
   const { saved, toggle, temporaryOnly } = useBookmarks();
   const [view, setView] = useState<DirectoryView>({ ...defaults, tab: "おすすめ", filtersOpen: false });
-  const { tab, term, category, rank, order, filtersOpen } = view;
+  const { tab, term, category, rank, order, filtersOpen, limit = pageSize } = view;
   const library = tab === "保存済み";
   const emptyLibrary = library && saved.size === 0;
   const results = filterApps({ ...view, saved: library ? saved : undefined });
+  const visible = results.slice(0, limit);
+  const remaining = results.length - visible.length;
   const cover = tab === "おすすめ" && results.find((app) => app.slug === "squoosh");
   const active: { label: string; reset: Partial<DirectoryView> }[] = [];
   if (category !== "すべて") active.push({ label: category, reset: { category: defaults.category } });
@@ -35,6 +37,7 @@ export function Directory() {
     if (view[key]) active.push({ label, reset: { [key]: false } });
   }
   const filtersActive = active.length > 0;
+  const firstNewCard = useRef<string | null>(null);
   const removedIndex = useRef<number | null>(null);
 
   function update(changes: Partial<DirectoryView>) {
@@ -66,11 +69,15 @@ export function Directory() {
   }, []);
 
   useLayoutEffect(() => {
+    if (firstNewCard.current) {
+      document.getElementById(firstNewCard.current)?.focus();
+      firstNewCard.current = null;
+    }
     if (removedIndex.current === null) return;
-    const next = results[removedIndex.current] ?? results.at(-1);
+    const next = visible[removedIndex.current] ?? visible.at(-1);
     removedIndex.current = null;
     document.getElementById(next ? `bookmark-${next.slug}` : "library-reset")?.focus();
-  }, [results]);
+  }, [visible]);
 
   function selectTab(next: DirectoryView["tab"], reset = false) {
     if (next !== "すべて" && window.location.hash === "#directory") {
@@ -79,13 +86,14 @@ export function Directory() {
     update({
       ...(next === "おすすめ" || reset ? defaults : {}),
       tab: next,
+      limit: pageSize,
       filtersOpen: next !== "おすすめ" && filtersOpen,
     });
     document.getElementById(`library-tab-${tabs.indexOf(next)}`)?.focus();
   }
 
   function searchCatalog(filters: Partial<DirectoryView>) {
-    update({ ...filters, tab: library ? "保存済み" : "すべて" });
+    update({ ...filters, limit: pageSize, tab: library ? "保存済み" : "すべて" });
   }
 
   return (
@@ -202,7 +210,7 @@ export function Directory() {
               <option value="score">安全スコア順</option>
             </select>
           </label>
-          <button className="col-span-2 min-h-11 font-semibold text-brand sm:px-3" onClick={() => update(defaults)}>
+          <button className="col-span-2 min-h-11 font-semibold text-brand sm:px-3" onClick={() => update({ ...defaults, limit: pageSize })}>
             条件をリセット
           </button>
         </div>
@@ -215,7 +223,7 @@ export function Directory() {
               key={label}
               aria-label={`${label}を解除`}
               className="flex min-h-11 items-center text-xs font-semibold text-brand"
-              onClick={() => update(reset)}
+              onClick={() => update({ ...reset, limit: pageSize })}
             >
               <span className="inline-flex items-center gap-1.5 rounded-full bg-wash px-3 py-2">
                 {label} <X size={14} aria-hidden />
@@ -260,7 +268,7 @@ export function Directory() {
               {term.trim() && "検索結果　"}{results.length}件のアプリ
             </p>
             <div className="grid gap-3 md:grid-cols-2 md:gap-5">
-              {results.map((app, index) => (
+              {visible.map((app, index) => (
                 <AppCard
                   key={app.slug}
                   app={app}
@@ -274,6 +282,18 @@ export function Directory() {
                 />
               ))}
             </div>
+            {remaining > 0 && (
+              <button
+                type="button"
+                className="mx-auto mt-5 flex min-h-11 items-center rounded-full bg-wash px-6 text-sm font-bold text-brand"
+                onClick={() => {
+                  firstNewCard.current = `detail-${results[limit].slug}`;
+                  update({ limit: limit + pageSize });
+                }}
+              >
+                さらに{Math.min(pageSize, remaining)}件を表示
+              </button>
+            )}
           </>
         )}
         {!results.length && (
