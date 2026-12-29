@@ -150,6 +150,7 @@ test("clear search and category filters after an empty result, then switch insta
 
 test("a public URL is used throughout and edits discard the report", async ({ page }) => {
   const requests = await application(page, "http://example.test/app?key=hidden#private");
+  await expect(page.getByText("掲載の可否は運営が判断します。")).toBeVisible();
   const url = page.getByLabel("アプリのURL");
   await expect(page.getByText(/クエリを含まない公開URL/)).toBeVisible();
   await expect(submit(page)).toBeDisabled();
@@ -157,6 +158,8 @@ test("a public URL is used throughout and edits discard the report", async ({ pa
   await url.fill("http://example.test/app#private");
   await submit(page).click();
   await expect(issue(page)).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("申請はまだ送信されていません");
+  await expect(page.getByRole("status")).toContainText("運営の確認待ち");
   expect(requests).toEqual(["http://example.test/app"]);
   await expect(url).toHaveValue(requests[0]);
   const link = new URL((await issue(page).getAttribute("href"))!);
