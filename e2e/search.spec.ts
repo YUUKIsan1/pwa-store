@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { apps } from "../src/data/apps";
+import { verifiedUsage } from "../src/data/usage";
 import { filterApps } from "../src/lib/directory";
 
 function directory(page: Page) {
@@ -22,9 +23,7 @@ test("search by purpose, full-width tags and verified usage, then remove individ
   await ui.search.fill("＃ホワイトボード　お絵描き");
   await expect(ui.names).toHaveText(["Excalidraw", "tldraw"]);
   await ui.search.fill("ログイン不要");
-  await expect(ui.names).toHaveText([
-    "Squoosh", "Excalidraw", "DevDocs", "Photopea", "draw.io", "Monkeytype", "SVGOMG", "GeoGebra",
-  ]);
+  await expect(ui.names).toHaveText(apps.filter((app) => verifiedUsage[app.slug]?.noLogin).map((app) => app.name));
   await ui.search.fill("お絵描き");
   await ui.button("絞り込み").click();
   await ui.button("ログイン不要").click();

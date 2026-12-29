@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import sources from "../docs/catalog-sources.json";
+import { validateListings } from "../scripts/catalog";
 import { apps, categories, featuredSlug } from "../src/data/apps";
 import { verifiedUsage } from "../src/data/usage";
 import checks from "../src/data/checks.json";
@@ -9,24 +11,39 @@ import { rules } from "../src/lib/score";
 import { parseBookmarks, toggleBookmark } from "../src/components/use-bookmarks";
 
 test("each listed app has a unique HTTPS URL, icon and matching current diagnostic", () => {
-  assert.ok(apps.length >= 8 && apps.length <= 10);
-  assert.equal(new Set(apps.map((app) => app.url)).size, apps.length);
+  validateListings(apps);
   assert.deepEqual(Object.keys(checks).sort(), apps.map((app) => app.slug).sort());
+  assert.deepEqual(Object.keys(sources).sort(), Object.keys(checks).sort());
   for (const app of apps) {
     const url = new URL(app.url);
+    const source = sources[app.slug];
+    assert.equal(source.url, app.url);
+    assert.equal(new URL(source.icon).origin, url.origin);
     assert.equal(url.protocol, "https:");
     assert.equal(url.username + url.password + url.search + url.hash, "");
     assert.match(app.slug, /^[a-z0-9-]+$/);
     assert.ok(app.tagline && app.description && app.category && app.gettingStarted && app.tags.length);
     const icon = readFileSync("public/apps/" + app.slug + ".png");
     assert.equal(icon.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+    assert.ok(icon.readUInt32BE(16) >= 56 && icon.readUInt32BE(20) >= 56);
     const record = checks[app.slug];
     assert.equal(record.inputOrigin, url.origin);
     assert.equal(record.finalOrigin, url.origin);
     assert.ok(Number.isFinite(Date.parse(record.checkedAt)));
     assert.equal(record.version, 2);
+    assert.ok(record.passed.includes("https"));
+    assert.equal(new Set(record.passed).size, record.passed.length);
     assert.ok(record.passed.every((key) => Object.hasOwn(rules, key)));
     assert.equal(lastCheck(app).items.length, Object.keys(rules).length);
+  }
+});
+
+test("accepts more than ten apps, but rejects duplicate slugs and equivalent URLs", () => {
+  const entries = Array.from({ length: 101 }, (_, i) => ({ slug: "app-" + i, url: "https://example.org/app/" + i }));
+  validateListings(entries);
+  assert.throws(() => validateListings([...entries, { ...entries[10], url: "https://another.example" }]), /slug/);
+  for (const url of [entries[10].url, "https://EXAMPLE.ORG/app/10/", "https://example.org/app/10?x"]) {
+    assert.throws(() => validateListings([...entries, { slug: "another", url }]), /掲載URL/);
   }
 });
 

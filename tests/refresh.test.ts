@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
-import { refresh, reviewOutput } from "../scripts/refresh";
+import { diagnosticConcurrency, refresh, reviewOutput } from "../scripts/refresh";
 import { CheckError } from "../src/lib/network";
 import { rules, type CheckRecord } from "../src/lib/score";
 
@@ -23,6 +23,31 @@ const lower = record(
   app.url,
   full.filter((key) => !["hsts", "worker", "redirect"].includes(key)),
 );
+
+test("refresh limits concurrent work, preserves order and rejects duplicates before sending", async () => {
+  const entries = Array.from({ length: 101 }, (_, i) => ({
+    slug: "app-" + i, name: "App " + i, url: "https://app-" + i + ".example/",
+  }));
+  let active = 0;
+  let peak = 0;
+  const run = await refresh(entries, {}, async (url) => {
+    peak = Math.max(++active, peak);
+    if (url === entries[0].url) await new Promise((resolve) => setImmediate(resolve));
+    await Promise.resolve();
+    active--;
+    return record(url);
+  });
+  assert.equal(peak, diagnosticConcurrency);
+  assert.ok(peak > 1 && peak <= 5);
+  assert.deepEqual(Object.keys(run.records), entries.map(({ slug }) => slug));
+  assert.ok(run.summary.indexOf("| App 0 |") < run.summary.indexOf("| App 1 |"));
+  let calls = 0;
+  await assert.rejects(refresh([...entries, entries[0]], {}, async () => {
+    calls++;
+    return good;
+  }), /slug/);
+  assert.equal(calls, 0);
+});
 
 test("reports rank drops, lost checks and signed score differences in both directions", async () => {
   const previous = { example: good, another: record(another.url, ["https"]) };

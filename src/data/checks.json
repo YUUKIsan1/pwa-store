@@ -294,5 +294,158 @@
     "inputOrigin": "https://www.tldraw.com",
     "finalOrigin": "https://www.tldraw.com",
     "checkedAt": "2026-12-27T11:45:12.092Z"
+  },
+  "bentopdf": {
+    "version": 2,
+    "passed": [
+      "https",
+      "hsts",
+      "csp",
+      "nosniff",
+      "referrer",
+      "frame",
+      "scripts",
+      "privacy",
+      "terms",
+      "redirect",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start",
+      "worker"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 0,
+        "trackers": []
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://www.bentopdf.com",
+    "finalOrigin": "https://www.bentopdf.com",
+    "checkedAt": "2026-12-29T03:21:38.798Z"
+  },
+  "pdf24": {
+    "version": 2,
+    "passed": [
+      "https",
+      "hsts",
+      "csp",
+      "nosniff",
+      "frame",
+      "scripts",
+      "privacy",
+      "terms",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 1,
+        "trackers": []
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://tools.pdf24.org",
+    "finalOrigin": "https://tools.pdf24.org",
+    "checkedAt": "2026-12-29T03:21:39.082Z"
+  },
+  "jspaint": {
+    "version": 2,
+    "passed": [
+      "https",
+      "scripts",
+      "privacy",
+      "redirect",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 0,
+        "trackers": []
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://jspaint.app",
+    "finalOrigin": "https://jspaint.app",
+    "checkedAt": "2026-12-29T03:21:39.282Z"
+  },
+  "pomofocus": {
+    "version": 2,
+    "passed": [
+      "https",
+      "nosniff",
+      "referrer",
+      "privacy",
+      "terms",
+      "redirect",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start",
+      "worker"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 3,
+        "trackers": [
+          "googletagmanager.com",
+          "googlesyndication.com"
+        ]
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://pomofocus.io",
+    "finalOrigin": "https://pomofocus.io",
+    "checkedAt": "2026-12-29T03:21:43.578Z"
+  },
+  "stackedit": {
+    "version": 2,
+    "passed": [
+      "https",
+      "hsts",
+      "scripts",
+      "redirect",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start",
+      "worker"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 0,
+        "trackers": []
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://stackedit.io",
+    "finalOrigin": "https://stackedit.io",
+    "checkedAt": "2026-12-29T03:21:43.670Z"
   }
 }

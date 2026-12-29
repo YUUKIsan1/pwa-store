@@ -72,6 +72,41 @@ export const verifiedUsage: Partial<Record<App["slug"], VerifiedUsage>> = {
     noLogin: true,
     free: true,
   },
+  bentopdf: {
+    scope: "PDFの結合",
+    source: "https://www.bentopdf.com/",
+    checkedOn: "2026-12-29",
+    noLogin: true,
+    free: true,
+  },
+  pdf24: {
+    scope: "画像からのPDF作成",
+    source: "https://tools.pdf24.org/ja/images-to-pdf",
+    checkedOn: "2026-12-29",
+    noLogin: true,
+    free: true,
+  },
+  jspaint: {
+    scope: "描画ツールと回転設定の利用",
+    source: "https://jspaint.app/",
+    checkedOn: "2026-12-29",
+    noLogin: true,
+    free: true,
+  },
+  pomofocus: {
+    scope: "作業と休憩のタイマー",
+    source: "https://pomofocus.io/",
+    checkedOn: "2026-12-29",
+    noLogin: true,
+    free: true,
+  },
+  stackedit: {
+    scope: "サンプル文書のプレビュー",
+    source: "https://stackedit.io/app",
+    checkedOn: "2026-12-29",
+    noLogin: true,
+    free: true,
+  },
 };
 
 export function usageLabels(slug: App["slug"]) {

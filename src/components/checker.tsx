@@ -3,9 +3,12 @@
 import { useState } from "react";
 import Image from "next/image";
 import { Link2, LoaderCircle, ScanLine } from "lucide-react";
-import { apps } from "@/data/apps";
+import { apps, type App } from "@/data/apps";
 import { useCheck } from "./use-check";
 import { Result } from "./result";
+
+const sampleSlugs = ["renote", "squoosh", "excalidraw", "bentopdf"] as const satisfies readonly App["slug"][];
+const samples = apps.filter((app) => sampleSlugs.some((slug) => slug === app.slug));
 
 export function Checker() {
   const [url, setUrl] = useState("");
@@ -70,7 +73,7 @@ export function Checker() {
             )}
             <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 text-[13px] md:justify-start md:gap-x-4">
               <span className="text-muted">サンプルで試す</span>
-              {apps.map((app) => (
+              {samples.map((app) => (
                 <button
                   key={app.slug}
                   type="button"
