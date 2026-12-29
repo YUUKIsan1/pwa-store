@@ -165,6 +165,64 @@ test("complete affirmative forms still match their own feature", () => {
   assert.deepEqual(report.flags, ["description"]);
 });
 
+test("a continued assertion keeps its finding when followed by another statement", () => {
+  for (const [topic, description] of [
+    ["manifest", "Web App Manifestを導入しています。"],
+    ["manifest", "Web App Manifestを導入しており、HTTPSで通信します。"],
+    ["worker", "Service Workerを登録しています。"],
+    ["worker", "Service Workerを登録し、オフラインでも使えます。"],
+    ["worker", "Service Workerを登録し、オフラインでも使っていただけます。"],
+    ["worker", "Service Workerを登録しており、オフラインでも使えます。"],
+    ["worker", "Service Workerを登録して, オフラインでも使えます。"],
+    ["worker", "Service Workerを登録しており、ぜひご利用ください。"],
+    ["manifest", "Web App Manifestを導入しており、Service Workerは導入予定です。"],
+    ["terms", "利用規約を掲載しており、ログインは不要です。"],
+  ] as const) {
+    const report = findings({ ...sample, description }, [{ topic, sentence: 1 }]);
+    assert.equal(report.紹介文[0].所見, "要確認", description);
+    assert.deepEqual(report.flags, ["description"], description);
+  }
+  const description = "Web App Manifestを導入しており、HTTPSで通信します。";
+  const both = findings({ ...sample, description }, [{ topic: "manifest", sentence: 1 }, { topic: "https", sentence: 1 }]);
+  assert.deepEqual(both.紹介文.map((item) => item.所見), ["要確認", "関連する根拠あり"]);
+  assert.deepEqual(both.flags, ["description"]);
+  const https = findings({ ...sample, description: "HTTPSを使い、安全に通信します。" }, [{ topic: "https", sentence: 1 }]);
+  assert.equal(https.紹介文[0].所見, "関連する根拠あり");
+});
+
+test("an unfinished clause or a request after a comma does not establish an assertion", () => {
+  for (const description of [
+    "HTTPSに対応し。", "HTTPSに対応し、", "HTTPSに対応し、。", "HTTPSに対応しており。",
+    "HTTPSに対応して、ください。", "HTTPSに対応し、ログインできるようにしてください。",
+    "HTTPSを使い、ログインする予定です。", "HTTPSを使い。",
+  ]) {
+    const report = findings({ ...sample, description }, [{ topic: "https", sentence: 1 }]);
+    assert.equal(report.紹介文[0].所見, "不明", description);
+    assert.deepEqual(report.flags, [], description);
+  }
+});
+
+test("requests of either polarity remain unknown without masking actual denials or adjacent facts", () => {
+  for (const description of [
+    "HTTPSで通信してください。", "HTTPSで通信しないでください。", "HTTPSを使用しないようお願いします。",
+    "HTTPSを使わないで下さい。", "HTTPSを使わないようにお願いいたします。", "HTTPSを使用しないよう、お願いします。",
+    "HTTPSで通信しないでほしいです。", "HTTPSを使わないでいただけますか。", "HTTPSで通信しませんか。",
+  ]) {
+    const report = findings({ ...sample, description }, [{ topic: "https", sentence: 1 }]);
+    assert.equal(report.紹介文[0].所見, "不明", description);
+    assert.deepEqual(report.flags, [], description);
+  }
+  for (const description of ["HTTPSで通信しません。", "HTTPSを使ってません。", "HTTPSには対応してはいません。"]) {
+    const report = findings({ ...sample, description }, [{ topic: "https", sentence: 1 }]);
+    assert.equal(report.紹介文[0].所見, "要確認", description);
+    assert.deepEqual(report.flags, ["description"], description);
+  }
+  const description = "HTTPSで通信しないでください、Service Workerは登録済みです。";
+  const both = findings({ ...sample, description }, [{ topic: "https", sentence: 1 }, { topic: "worker", sentence: 1 }]);
+  assert.deepEqual(both.紹介文.map((item) => item.所見), ["不明", "要確認"]);
+  assert.deepEqual(both.flags, ["description"]);
+});
+
 test("each topic uses its own clause while uncertain or conflicting scopes remain unknown", () => {
   for (const description of [
     "ログイン不要で、Web App Manifest を導入済みです。",

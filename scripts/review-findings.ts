@@ -70,6 +70,8 @@ const absence = /^(?:非対応|未(?:対応|設定|導入|実装|使用|提供|�
 const negation = /^[はもを]?(?:し|され|でき|では?|じゃ|が)?(?:て[はも]?(?:い|おり|おら)?)?(?:ありません|ません|[な無]い|なかった|なくな|せず|ず)/u;
 const negativeExperience = /^(?:した|された|できた|た|する|る)?(?:こと|事)[がはも](?:一度も)?(?:でき)?(?:ありません|ません|[な無]い|なかった)/u;
 const uncertain = /予定|未定|未確認|不明|検討|わけ(?:では|じゃ)|ないこと[はも]|なくても|とは限ら|とは言え|かどうか|かもしれ|場合|について|\?/u;
+const request = /ください|下さい|お願い|おねがい|[てで](?:ほしい|欲しい|いただきたい|いただければ|いただけると)|(?:ません|ないです|ます)か$/u;
+const connective = /^(?:し|(?:し|され|でき)?て(?:おり)?)$/u;
 
 // Match a complete ending. A single し or て can also begin a denial, wish or request.
 // A finished predicate may modify a following noun, e.g. "通信するメモ帳".
@@ -81,17 +83,24 @@ const affirmative = [
 ];
 
 function claimDirection(source: string, anchor: RegExp) {
-  const clauses = source.split(/[、,;。!]|(?<=です|ます|ません|だ)が|けれども|(?<=不要で|なしで)|(?=(?:ログイン|登録)不要)/u)
-    .map((clause) => clause.trim()).filter((clause) => anchor.test(clause));
-  if (clauses.length !== 1) return "unknown";
-  const [clause] = clauses;
+  // Keep the comma so that "登録し、…" can be distinguished from a truncated "登録し。".
+  const clauses = source.split(/[;。!]|(?<=[、,])|(?<=です|ます|ません|だ)が|けれども|(?<=不要で|なしで)|(?=(?:ログイン|登録)不要)/u)
+    .map((clause) => clause.trim());
+  const index = clauses.findIndex((clause) => anchor.test(clause));
+  if (index < 0 || clauses.slice(index + 1).some((clause) => anchor.test(clause))) return "unknown";
+  const clause = clauses[index];
+  const following = /[、,]$/u.test(clause) ? clauses[index + 1] ?? "" : "";
   const match = anchor.exec(clause);
   if (!match) return "unknown";
-  let tail = clause.slice(match.index + match[0].length).trimStart();
+  let tail = clause.slice(match.index + match[0].length).replace(/[、,]$/u, "").trim();
   if (anchor.test(tail)) return "unknown";
   while (joinedFeature.test(tail)) tail = tail.replace(joinedFeature, "").trimStart();
-  const predicate = tail.split(nextFeature, 1)[0].trimEnd().replace(/^(?:での|に|で|を|が|の)?[はも]?\s*/u, "");
-  if (uncertain.test(predicate)) return "unknown";
+  const local = tail.split(nextFeature, 1)[0];
+  const continuation = tail.slice(local.length) || following;
+  const predicate = local.trimEnd().replace(/^(?:での|に|で|を|が|の)?[はも]?\s*/u, "");
+  // An instruction about what to avoid is not evidence of the app's behavior.
+  if (uncertain.test(predicate) || request.test(predicate)) return "unknown";
+  if (/(?:ないで|ないように?|せずに?)$/u.test(predicate) && request.test(continuation)) return "unknown";
 
   // Read only the immediate action and its inflection. A later subject can have its own
   // negation even without a comma, e.g. "HTTPS対応でService Workerは未導入".
@@ -102,7 +111,13 @@ function claimDirection(source: string, anchor: RegExp) {
   const ending = predicate.slice(verb[0].length);
   if (/^(?:する|の|が|は)?必要/u.test(ending)) return "unknown";
   if (negation.test(ending) || negativeExperience.test(ending)) return "negative";
-  if (!ending) return /^(?:使[いえっわ]|備え|含[みま]|設け)$/u.test(verb[0]) ? "unknown" : "positive";
+  if (connective.test(ending) || (!ending && verb[0] === "使い")) {
+    if (!/\p{L}/u.test(continuation)) return "unknown";
+    // "登録しており" states an existing fact. "登録し" can share a following request or plan.
+    if (!ending.endsWith("ており") && (request.test(continuation) || uncertain.test(continuation))) return "unknown";
+    return "positive";
+  }
+  if (!ending) return /^(?:使[えっわ]|備え|含[みま]|設け)$/u.test(verb[0]) ? "unknown" : "positive";
   return affirmative.some((form) => form.test(ending)) ? "positive" : "unknown";
 }
 
