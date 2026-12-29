@@ -52,7 +52,7 @@ export const apps = [
     slug: "photopea",
     name: "Photopea",
     tagline: "写真に文字を入れる",
-    keywords: ["写真に文字を入れたい", "写真を加工したい", "画像を編集したい", "バナーを作りたい", "フォトピー"],
+    keywords: ["写真に文字を入れたい", "写真を加工したい", "画像を編集したい", "画像を切り抜きたい", "写真をトリミングしたい", "バナーを作りたい", "フォトピー"],
     url: "https://www.photopea.com/",
     category: "画像編集",
     description: "レイヤーやマスクを使って写真を補正し、文字を重ねてバナーを作れます。",

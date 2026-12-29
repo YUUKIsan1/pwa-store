@@ -5,6 +5,9 @@ import { apps } from "../src/data/apps";
 import { inspectRecord } from "../src/lib/check";
 import { CheckError } from "../src/lib/network";
 import { reportFromRecord, sameApp, type CheckRecord } from "../src/lib/score";
+import { validateListings } from "./catalog";
+
+export const diagnosticConcurrency = 5;
 
 type Listing = { slug: string; name: string; url: string };
 type Records = Record<string, CheckRecord>;
@@ -72,6 +75,7 @@ export async function refresh(
   previous: Records,
   inspect: Inspect = inspectRecord,
 ) {
+  validateListings(listings);
   const records = { ...previous };
   const rows: string[] = [];
   let updated = 0;
@@ -82,7 +86,17 @@ export async function refresh(
     if (before && (before.inputOrigin !== new URL(app.url).origin || !sameApp(before))) {
       throw new Error("前回の診断対象が掲載先と一致しません。");
     }
-    const result = await diagnose(app, before, inspect);
+  }
+
+  // 再試行も同じ枠内で行い、集計は応答順によらず掲載順にする。
+  const results: Awaited<ReturnType<typeof diagnose>>[] = [];
+  for (let i = 0; i < listings.length; i += diagnosticConcurrency) {
+    const batch = listings.slice(i, i + diagnosticConcurrency);
+    results.push(...await Promise.all(batch.map((app) => diagnose(app, previous[app.slug], inspect))));
+  }
+  for (const [index, app] of listings.entries()) {
+    const before = previous[app.slug];
+    const result = results[index];
     const name = app.name.replace(/[\r\n|]/g, " ");
     if (typeof result === "string") {
       failed++;

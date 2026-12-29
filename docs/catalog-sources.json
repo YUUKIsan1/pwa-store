@@ -1,0 +1,82 @@
+{
+  "renote": {
+    "url": "https://re-note-bate-frontend.vercel.app",
+    "icon": "https://re-note-bate-frontend.vercel.app/icon.png"
+  },
+  "squoosh": {
+    "url": "https://squoosh.app",
+    "icon": "https://squoosh.app/c/icon-large-maskable-c2078ced.png"
+  },
+  "excalidraw": {
+    "url": "https://excalidraw.com",
+    "icon": "https://excalidraw.com/apple-touch-icon.png"
+  },
+  "devdocs": {
+    "url": "https://devdocs.io/",
+    "icon": "https://devdocs.io/images/webapp-icon-256.png"
+  },
+  "photopea": {
+    "url": "https://www.photopea.com/",
+    "icon": "https://www.photopea.com/promo/icon512.png"
+  },
+  "drawio": {
+    "url": "https://app.diagrams.net/",
+    "icon": "https://app.diagrams.net/images/icon-192.png"
+  },
+  "monkeytype": {
+    "url": "https://monkeytype.com/",
+    "icon": "https://monkeytype.com/images/favicon/apple-touch-icon.png"
+  },
+  "svgomg": {
+    "url": "https://jakearchibald.github.io/svgomg/",
+    "icon": "https://jakearchibald.github.io/svgomg/imgs/icon.png"
+  },
+  "geogebra": {
+    "url": "https://www.geogebra.org/calculator",
+    "icon": "https://www.geogebra.org/apps/icons/suite_192.png"
+  },
+  "tldraw": {
+    "url": "https://www.tldraw.com/",
+    "icon": "https://www.tldraw.com/android-chrome-192x192.png"
+  },
+  "bentopdf": {
+    "url": "https://www.bentopdf.com/",
+    "icon": "https://www.bentopdf.com/images/favicon-192x192.png"
+  },
+  "pdf24": {
+    "url": "https://tools.pdf24.org/ja/",
+    "icon": "https://tools.pdf24.org/static/img/appIcons/v3/icon_192.png?v=5ca75609"
+  },
+  "jspaint": {
+    "url": "https://jspaint.app/",
+    "icon": "https://jspaint.app/images/icons/192x192.png"
+  },
+  "pomofocus": {
+    "url": "https://pomofocus.io/",
+    "icon": "https://pomofocus.io/images/icons/192.png"
+  },
+  "stackedit": {
+    "url": "https://stackedit.io/app",
+    "icon": "https://stackedit.io/icon_192x192.eec0feaecc5bef1a499b3de11bde6b27.png"
+  },
+  "desmos": {
+    "url": "https://www.desmos.com/scientific",
+    "icon": "https://www.desmos.com/assets/pwa/icon-scientific-192x192.png"
+  },
+  "carbon": {
+    "url": "https://carbon.now.sh/",
+    "icon": "https://carbon.now.sh/static/brand/icon.png"
+  },
+  "regex101": {
+    "url": "https://regex101.com/",
+    "icon": "https://regex101.com/static/assets/icons/manifest-icon-192.maskable.png"
+  },
+  "osm": {
+    "url": "https://www.openstreetmap.org/",
+    "icon": "https://www.openstreetmap.org/assets/android-chrome-192x192-f970b9be3965dfda6ea9481b305c39b2ec794e296f802235e30d4671f0f896e1.png"
+  },
+  "lichess": {
+    "url": "https://lichess.org/",
+    "icon": "https://lichess.org/assets/logo/lichess-favicon-192.png"
+  }
+}

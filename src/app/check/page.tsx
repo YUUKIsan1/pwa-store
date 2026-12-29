@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { cache, Suspense } from "react";
 import { ArrowLeft, CircleAlert, LoaderCircle } from "lucide-react";
+import { apps, type App } from "@/data/apps";
 import { Checker } from "@/components/checker";
 import { Result, shareUrls } from "@/components/result";
 import { inspect } from "@/lib/check";
@@ -10,6 +11,9 @@ import { checkBudget } from "@/lib/intake-db";
 import { CheckError } from "@/lib/network";
 
 type Props = { searchParams: Promise<{ url?: string | string[] }> };
+
+const sampleSlugs = new Set<App["slug"]>(["renote", "squoosh", "excalidraw", "devdocs"]);
+const samples = apps.filter((app) => sampleSlugs.has(app.slug)).map(({ slug, name, url }) => ({ slug, name, url }));
 
 // Share one diagnosis between the page and its metadata within this request.
 const diagnose = cache(async (input: string | undefined) => {
@@ -87,7 +91,7 @@ export default async function CheckPage({ searchParams }: Props) {
   if (url === undefined) {
     return (
       <div className="pb-10 [&_.hero_button]:min-w-11">
-        <Checker />
+        <Checker samples={samples} />
       </div>
     );
   }

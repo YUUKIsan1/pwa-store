@@ -1,6 +1,6 @@
 import type { App } from "./apps";
 
-type VerifiedUsage = {
+export type VerifiedUsage = {
   scope: string;
   source: string;
   checkedOn: string;

@@ -6,7 +6,7 @@ export type Screen = {
   demo?: boolean;
 };
 
-type Observation = {
+export type Observation = {
   device: string;
   checkedOn: string;
   action: string;

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { apps } from "../src/data/apps";
-import { filterApps } from "../src/lib/directory";
+import { verifiedUsage } from "../src/data/usage";
+import { filterApps, pageSize } from "../src/lib/directory";
 
 function directory(page: Page) {
   return {
@@ -22,9 +23,7 @@ test("search by purpose, full-width tags and verified usage, then remove individ
   await ui.search.fill("＃ホワイトボード　お絵描き");
   await expect(ui.names).toHaveText(["Excalidraw", "tldraw"]);
   await ui.search.fill("ログイン不要");
-  await expect(ui.names).toHaveText([
-    "Squoosh", "Excalidraw", "DevDocs", "Photopea", "draw.io", "Monkeytype", "SVGOMG", "GeoGebra",
-  ]);
+  await expect(ui.names).toHaveText(apps.filter((app) => verifiedUsage[app.slug]?.noLogin).slice(0, pageSize).map((app) => app.name));
   await ui.search.fill("お絵描き");
   await ui.button("絞り込み").click();
   await ui.button("ログイン不要").click();
@@ -169,7 +168,7 @@ test("direct links and new tabs do not inherit the previous query, even for the 
   await detail.click({ button: "middle" });
   const other = await opened;
   await directory(other).back.click();
-  await expect(directory(other).names).toHaveCount(apps.length);
+  await expect(directory(other).names).toHaveCount(Math.min(pageSize, apps.length));
   await other.close();
   await expect(ui.search).toHaveValue("ホワイトボード");
   await detail.click();
@@ -180,7 +179,7 @@ test("direct links and new tabs do not inherit the previous query, even for the 
   await ui.back.click();
   await expect(page).toHaveURL("/#directory");
   await expect(ui.search).toHaveValue("");
-  await expect(ui.names).toHaveCount(apps.length);
+  await expect(ui.names).toHaveCount(Math.min(pageSize, apps.length));
 });
 
 test("zero-result suggestions clear conflicting filters and stay inside a saved library", async ({ page }) => {

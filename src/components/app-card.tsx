@@ -1,7 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, Bookmark, ShieldCheck } from "lucide-react";
-import { checkedDate, type filterApps } from "@/lib/directory";
+import { checkedDate } from "@/lib/checked-date";
+import { type filterApps } from "@/lib/directory";
 import { usageLabels, verifiedUsage } from "@/data/usage";
 
 type CardProps = {
@@ -10,9 +11,10 @@ type CardProps = {
   saved: boolean;
   onSave: (keyboard: boolean) => void;
   onDetails?: () => void;
+  onLaunch?: () => void;
 };
 
-export function AppCard({ app, variant, saved, onSave, onDetails }: CardProps) {
+export function AppCard({ app, variant, saved, onSave, onDetails, onLaunch }: CardProps) {
   const cover = variant === "cover";
   const listing = variant === "listing";
   const site = new URL(app.url).hostname;
@@ -49,6 +51,7 @@ export function AppCard({ app, variant, saved, onSave, onDetails }: CardProps) {
         <div className="min-w-0 flex-1">
           <h3 className="text-base leading-snug font-bold tracking-tight max-[360px]:text-sm sm:text-lg">
             <Link
+              id={`detail-${app.slug}`}
               href={`/apps/${app.slug}`}
               onNavigate={onDetails}
               prefetch={false}
@@ -73,6 +76,8 @@ export function AppCard({ app, variant, saved, onSave, onDetails }: CardProps) {
         </button>
         <a
           href={app.url}
+          onClick={onLaunch}
+          onAuxClick={(event) => { if (event.button === 1) onLaunch?.(); }}
           target="_blank"
           rel="noopener noreferrer"
           aria-label={`${app.name}を試す（${site}を新しいタブで開く）`}

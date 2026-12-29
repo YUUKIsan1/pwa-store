@@ -3,11 +3,11 @@
 import { useState } from "react";
 import Image from "next/image";
 import { Link2, LoaderCircle, ScanLine } from "lucide-react";
-import { apps } from "@/data/apps";
+import type { App } from "@/data/apps";
 import { useCheck } from "./use-check";
 import { Result } from "./result";
 
-export function Checker() {
+export function Checker({ samples }: { samples: Pick<App, "slug" | "url" | "name">[] }) {
   const [url, setUrl] = useState("");
   const { report, pending, error, check, reset } = useCheck();
   return (
@@ -70,7 +70,7 @@ export function Checker() {
             )}
             <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 text-[13px] md:justify-start md:gap-x-4">
               <span className="text-muted">サンプルで試す</span>
-              {apps.map((app) => (
+              {samples.map((app) => (
                 <button
                   key={app.slug}
                   type="button"
