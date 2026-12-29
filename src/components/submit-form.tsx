@@ -140,6 +140,7 @@ export function SubmitForm({ paused }: { paused: boolean }) {
           </details>
           <div className="space-y-2 rounded-xl bg-mist p-4 text-[13px]">
             <p>入力内容と再診断結果は運営だけが確認できます。承認後にアプリ情報と診断内容を公開します。</p>
+            <p>紹介文の確認に運営端末内のAIを使う場合があります。外部のAIサービスへの送信や、AIによる掲載の決定は行いません。</p>
             {change && <p>変更には提供元ドメインの所有確認が必要です。送信後にDNSの設定方法を表示します。</p>}
             <p className="text-muted">{privacy}</p>
           </div>

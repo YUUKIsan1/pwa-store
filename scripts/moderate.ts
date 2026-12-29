@@ -4,6 +4,7 @@ import type postgres from "postgres";
 import { isCode, listingError, ownershipProof, reasons, stateLabels, type Application, type Reason, type Receipt } from "../src/lib/application";
 import { connect, consume } from "../src/lib/intake-db";
 import { reassess, type Diagnose } from "../src/lib/review";
+import { aiCommand, aiHelp } from "./ai-review";
 
 type ReviewRow = Application & Receipt & { id: string; version: number };
 type Action = "hold" | "return" | "approve";
@@ -63,8 +64,14 @@ async function main() {
     const [user] = await db`select pg_has_role(current_user, 'pwa_reviewer', 'member') as allowed`;
     if (!user.allowed) throw new Error("Reviewer only");
     console.log("list / list all / show ID / contact ID / hold ID 版 / return ID 版 / approve ID 版 / quit");
+    console.log(aiHelp);
     for (;;) {
-      const [command, id, version] = (await input.question("審査 > ")).trim().split(/\s+/);
+      const args = (await input.question("審査 > ")).trim().split(/\s+/);
+      const [command, id, version] = args;
+      if (command === "ai" || command.startsWith("ai-")) {
+        console.log(JSON.stringify(await aiCommand(db, args), null, 2));
+        continue;
+      }
       if (command === "quit") break;
       if (command === "list") {
         console.table(await db`

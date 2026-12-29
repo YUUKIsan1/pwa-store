@@ -6,6 +6,7 @@ import { handleApplication } from "../src/lib/intake";
 import { connect, consume } from "../src/lib/intake-db";
 import { score } from "../src/lib/score";
 import { decide } from "../scripts/moderate";
+import { reviewTrial } from "./ai-review-db";
 import type { Receipt } from "../src/lib/application";
 
 const database = process.env.SUBMISSIONS_TEST_URL;
@@ -160,6 +161,8 @@ test("PostgreSQL intake, private review and retention", { skip: !database }, asy
     assert.equal(saved.reason, "unavailable");
   });
 
+  await t.test("private AI trial", (test) => reviewTrial(test, owner, web, reviewer, other));
+
   await t.test("scheduled cleanup removes contacts, receipt lookup, budgets and decision history", async () => {
     await owner`update intake.applications set created_at=now()-interval '31 days', version=version+1`;
     assert.equal((await send(code)).status, 404);
@@ -168,5 +171,7 @@ test("PostgreSQL intake, private review and retention", { skip: !database }, asy
     assert.equal((await owner`select * from intake.budgets`).length, 0);
     assert.equal((await owner`select * from intake.applications`).length, 0);
     assert.equal((await owner`select * from intake.history`).length, 0);
+    assert.equal((await owner`select * from intake.ai_reviews`).length, 0);
+    assert.equal((await owner`select * from intake.ai_comparisons`).length, 0);
   });
 });

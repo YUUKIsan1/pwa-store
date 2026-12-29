@@ -34,7 +34,7 @@ jobs:
         env:
           SUBMISSIONS_TEST_URL: postgresql://postgres:ci-local-only@127.0.0.1:5432/pwa_test
         run: |
-          psql "$SUBMISSIONS_TEST_URL" -v ON_ERROR_STOP=1 -f db/001_intake.sql -f db/002_listings.sql
+          psql "$SUBMISSIONS_TEST_URL" -v ON_ERROR_STOP=1 -f db/001_intake.sql -f db/002_listings.sql -f db/003_ai_reviews.sql
           psql "$SUBMISSIONS_TEST_URL" -v ON_ERROR_STOP=1 -c "create role web_listings login password 'ci-local-only' in role pwa_listing_reader"
           npm test
       - run: npm run build
