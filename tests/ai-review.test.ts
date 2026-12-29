@@ -190,6 +190,59 @@ test("a continued assertion keeps its finding when followed by another statement
   assert.equal(https.紹介文[0].所見, "関連する根拠あり");
 });
 
+test("a wish applies to the actions leading up to it", () => {
+  for (const [topic, description] of [
+    ["manifest", "Web App Manifestを導入し、HTTPSに対応したいです。"],
+    ["worker", "Service Workerを登録し、オフラインでも使えるようにしたいです。"],
+    ["worker", "Service Workerを登録して、オフラインでも使いたいと考えています。"],
+    ["manifest", "Web App Manifestを導入し、ファイルを読み込み、メモを保存できるようにする予定です。"],
+    ["manifest", "Web App Manifestを導入し、ファイルを開き、画像を選択してください。"],
+  ] as const) {
+    const report = findings({ ...sample, description }, [{ topic, sentence: 1 }]);
+    assert.equal(report.紹介文[0].所見, "不明", description);
+    assert.deepEqual(report.flags, [], description);
+  }
+});
+
+test("linked actions share the final predicate even when only the first feature was extracted", () => {
+  const claims = [{ topic: "manifest", sentence: 1 }, { topic: "worker", sentence: 1 }] as const;
+  for (const prefix of [
+    "Web App Manifestを導入し、Service Workerを登録し、",
+    "Web App Manifestを導入して, Service Workerを登録して、",
+    "Web App Manifestを導入しService Workerを登録し、",
+  ]) {
+    for (const ending of [
+      "オフラインでも使えるようにしてください。", "オフラインでも使えるようにする予定です。",
+      "オフラインでも使えるようにしたいです。", "データを保存し、同期するつもりです。", "今後は…", "",
+    ]) {
+      const description = prefix + ending;
+      const report = findings({ ...sample, description }, [...claims]);
+      assert.deepEqual(report.紹介文.map((entry) => entry.所見), ["不明", "不明"], description);
+      assert.deepEqual(report.flags, [], description);
+      assert.deepEqual(findings({ ...sample, description }, [claims[0]]).flags, [], description);
+    }
+    for (const ending of ["オフラインでも使えます。", "広告なし。", "データを保存し、いつでも閲覧できます。"]) {
+      const current = findings({ ...sample, description: prefix + ending }, [...claims]);
+      assert.deepEqual(current.紹介文.map((entry) => entry.所見), ["要確認", "要確認"], prefix + ending);
+      assert.deepEqual(current.flags, ["description"]);
+    }
+  }
+});
+
+test("an established fact ends the scope of a shared predicate before a separate plan", () => {
+  const claims = [{ topic: "manifest", sentence: 1 }, { topic: "worker", sentence: 1 }] as const;
+  for (const [description, expected] of [
+    ["Web App Manifestを導入しており、Service Workerは導入予定です。", ["要確認", "不明"]],
+    ["Web App Manifestを導入しており、Service Workerを登録し、同期できるようにしたいです。", ["要確認", "不明"]],
+    ["Web App Manifestを導入し、Service Workerを登録しており、同期は今後の予定です。", ["要確認", "要確認"]],
+    ["Web App Manifestを導入し、Service Workerを登録していますが、同期は未定です。", ["要確認", "要確認"]],
+  ] as const) {
+    const report = findings({ ...sample, description }, [...claims]);
+    assert.deepEqual(report.紹介文.map((entry) => entry.所見), expected, description);
+    assert.deepEqual(report.flags, ["description"], description);
+  }
+});
+
 test("an unfinished clause or a request after a comma does not establish an assertion", () => {
   for (const description of [
     "HTTPSに対応し。", "HTTPSに対応し、", "HTTPSに対応し、。", "HTTPSに対応しており。",

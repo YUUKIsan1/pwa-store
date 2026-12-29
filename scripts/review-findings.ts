@@ -71,7 +71,9 @@ const negation = /^[はもを]?(?:し|され|でき|では?|じゃ|が)?(?:て[�
 const negativeExperience = /^(?:した|された|できた|た|する|る)?(?:こと|事)[がはも](?:一度も)?(?:でき)?(?:ありません|ません|[な無]い|なかった)/u;
 const uncertain = /予定|未定|未確認|不明|検討|わけ(?:では|じゃ)|ないこと[はも]|なくても|とは限ら|とは言え|かどうか|かもしれ|場合|について|\?/u;
 const request = /ください|下さい|お願い|おねがい|[てで](?:ほしい|欲しい|いただきたい|いただければ|いただけると)|(?:ません|ないです|ます)か$/u;
+const intent = /たい(?:です|と|な|の|$)|たく(?:て|思|考)|つもり|希望|計画|ようと(?:思|考)|目指[しす]/u;
 const connective = /^(?:し|(?:し|され|でき)?て(?:おり)?)$/u;
+const statementEnd = /(?:です|でした|ます|ました|ません|ない|なかった|ある|する|なる|ている|える|できる|済み?|提供中|公開中|利用可能|対応|なしで?|不要で?)$/u;
 
 // Match a complete ending. A single し or て can also begin a denial, wish or request.
 // A finished predicate may modify a following noun, e.g. "通信するメモ帳".
@@ -82,6 +84,24 @@ const affirmative = [
   /^(?:する|される|できる|る|(?:し|され|でき)?(?:た|ている|ていて))(?=$|[\p{Script=Han}\p{Script=Katakana}A-Za-z])/u,
 ];
 
+function nonAssertion(text: string) {
+  return uncertain.test(text) || request.test(text) || intent.test(text);
+}
+
+// "導入し、登録し、…する予定" shares one predicate. Stop at the first
+// independent assertion so that a later plan cannot invalidate an existing fact.
+function continuedDirection(ending: string, following: string[]) {
+  let previous = ending;
+  for (const clause of following) {
+    if (!/\p{L}/u.test(clause)) return "unknown";
+    if (previous.endsWith("ており")) return "positive";
+    if (nonAssertion(clause)) return "unknown";
+    if (statementEnd.test(clause)) return "positive";
+    previous = clause;
+  }
+  return "unknown";
+}
+
 function claimDirection(source: string, anchor: RegExp) {
   // Keep the comma so that "登録し、…" can be distinguished from a truncated "登録し。".
   const clauses = source.split(/[;。!]|(?<=[、,])|(?<=です|ます|ません|だ)が|けれども|(?<=不要で|なしで)|(?=(?:ログイン|登録)不要)/u)
@@ -89,18 +109,20 @@ function claimDirection(source: string, anchor: RegExp) {
   const index = clauses.findIndex((clause) => anchor.test(clause));
   if (index < 0 || clauses.slice(index + 1).some((clause) => anchor.test(clause))) return "unknown";
   const clause = clauses[index];
-  const following = /[、,]$/u.test(clause) ? clauses[index + 1] ?? "" : "";
   const match = anchor.exec(clause);
   if (!match) return "unknown";
   let tail = clause.slice(match.index + match[0].length).replace(/[、,]$/u, "").trim();
   if (anchor.test(tail)) return "unknown";
   while (joinedFeature.test(tail)) tail = tail.replace(joinedFeature, "").trimStart();
   const local = tail.split(nextFeature, 1)[0];
-  const continuation = tail.slice(local.length) || following;
+  const following = local.length < tail.length ? [tail.slice(local.length)] : [];
+  for (let i = index; i + 1 < clauses.length && /[、,]$/u.test(clauses[i]); i++) {
+    following.push(clauses[i + 1].replace(/[、,]$/u, "").trimEnd());
+  }
   const predicate = local.trimEnd().replace(/^(?:での|に|で|を|が|の)?[はも]?\s*/u, "");
   // An instruction about what to avoid is not evidence of the app's behavior.
-  if (uncertain.test(predicate) || request.test(predicate)) return "unknown";
-  if (/(?:ないで|ないように?|せずに?)$/u.test(predicate) && request.test(continuation)) return "unknown";
+  if (nonAssertion(predicate)) return "unknown";
+  if (/(?:ないで|ないように?|せずに?)$/u.test(predicate) && request.test(following[0] ?? "")) return "unknown";
 
   // Read only the immediate action and its inflection. A later subject can have its own
   // negation even without a comma, e.g. "HTTPS対応でService Workerは未導入".
@@ -112,10 +134,7 @@ function claimDirection(source: string, anchor: RegExp) {
   if (/^(?:する|の|が|は)?必要/u.test(ending)) return "unknown";
   if (negation.test(ending) || negativeExperience.test(ending)) return "negative";
   if (connective.test(ending) || (!ending && verb[0] === "使い")) {
-    if (!/\p{L}/u.test(continuation)) return "unknown";
-    // "登録しており" states an existing fact. "登録し" can share a following request or plan.
-    if (!ending.endsWith("ており") && (request.test(continuation) || uncertain.test(continuation))) return "unknown";
-    return "positive";
+    return continuedDirection(ending, following);
   }
   if (!ending) return /^(?:使[えっわ]|備え|含[みま]|設け)$/u.test(verb[0]) ? "unknown" : "positive";
   return affirmative.some((form) => form.test(ending)) ? "positive" : "unknown";
