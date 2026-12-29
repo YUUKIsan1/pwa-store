@@ -1,6 +1,8 @@
+import ipaddr from "ipaddr.js";
 import { sameApp, type Report } from "./score";
 
-export type Submission = { url: string; name: string; category: string; description: string };
+export const urlLimit = 512;
+const unsafeText = /[\p{Cc}\p{Cs}\p{Bidi_Control}]/u;
 
 export function publicUrl(value: string) {
   const input = value.trim().split("#", 1)[0];
@@ -10,30 +12,33 @@ export function publicUrl(value: string) {
   return url.href;
 }
 
-export function issueURL(fields: Submission, report: Report) {
-  const url = publicUrl(fields.url);
-  if (!url || new URL(url).origin !== report.inputOrigin || !sameApp(report)) return null;
-  const link = new URL("https://github.com/YUUKIsan1/pwa-store/issues/new");
-  // Indent every line as literal text so submitted Markdown cannot embed remote content.
-  const text = (value: string) =>
-    value
-      .trim()
-      .split(/\r\n?|\n/)
-      .map((line) => "    " + line)
-      .join("\n");
-  link.searchParams.set("title", `掲載申請「${fields.name.trim()}」`);
-  link.searchParams.set(
-    "body",
-    [
-      "## アプリ情報",
-      text([fields.name, url, fields.category, fields.description].join("\n")),
-      text(`入力元　${report.inputOrigin}\n採点先　${report.finalOrigin}`),
-      "## 自動診断（申請時）",
-      `${report.score} / 100 点（ランク ${report.rank}）　${report.checkedAt}`,
-      report.items
-        .map((item) => `- ${item.label}　${item.passed ? item.points : 0} / ${item.points} 点`)
-        .join("\n"),
-    ].join("\n\n"),
-  );
-  return link.href;
+export function reportTarget(input: string) {
+  if (
+    typeof input !== "string" ||
+    input.length > urlLimit ||
+    /[\s\\#]|%(?![\da-f]{2})|^https?:\/\/\//iu.test(input) ||
+    unsafeText.test(input)
+  )
+    return null;
+  const target = publicUrl(input);
+  if (!target) return null;
+  const host = new URL(target).hostname.replace(/^\[|\]$|\.$/g, "");
+  if (ipaddr.isValid(host)) {
+    const ip = ipaddr.parse(host);
+    if (ip.range() !== "unicast" || (ip.kind() === "ipv6" && (ip.toByteArray()[0] & 0xe0) !== 0x20))
+      return null;
+  } else if (
+    host.length > 253 ||
+    !host.includes(".") ||
+    host.split(".").some((part) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(part)) ||
+    /(^|\.)(localhost|local|internal|home\.arpa)$/i.test(host)
+  ) {
+    return null;
+  }
+  return target;
+}
+
+export function matchesReport(input: string, report: Report) {
+  const url = publicUrl(input);
+  return !!url && new URL(url).origin === report.inputOrigin && sameApp(report);
 }

@@ -24,8 +24,11 @@ export function useCheck() {
         signal: AbortSignal.timeout(12000),
       });
       const data = await response.json();
-      if (response.ok) setReport(data);
-      else setError(data.error || "診断に失敗しました。");
+      if (response.ok) {
+        setReport(data);
+        return data as Report;
+      }
+      setError(data.error || "診断に失敗しました。");
     } catch {
       setError("診断できませんでした。通信状況を確認して、もう一度お試しください。");
     } finally {

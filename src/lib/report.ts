@@ -1,42 +1,13 @@
-import ipaddr from "ipaddr.js";
 import { apps } from "../data/apps";
-import { publicUrl } from "./submission";
+import { reportTarget } from "./submission";
+export { reportTarget, urlLimit } from "./submission";
 
 export const reportReasons = ["フィッシング", "マルウェア疑い", "リンク切れ", "過剰権限", "その他"];
-export const urlLimit = 512;
 export const detailsLimit = 500;
 
 type ReportFields = { slug: string; url: string; reason: string; details: string };
 
 const unsafeText = /[\p{Cc}\p{Cs}\p{Bidi_Control}]/u;
-
-// The browser never requests this URL. Exclude private literals and common local names
-// before putting any address in a public issue.
-export function reportTarget(input: string) {
-  if (
-    typeof input !== "string" ||
-    input.length > urlLimit ||
-    /[\s\\#]|%(?![\da-f]{2})|^https?:\/\/\//iu.test(input) ||
-    unsafeText.test(input)
-  )
-    return null;
-  const target = publicUrl(input);
-  if (!target) return null;
-  const host = new URL(target).hostname.replace(/^\[|\]$|\.$/g, "");
-  if (ipaddr.isValid(host)) {
-    const ip = ipaddr.parse(host);
-    if (ip.range() !== "unicast" || (ip.kind() === "ipv6" && (ip.toByteArray()[0] & 0xe0) !== 0x20))
-      return null;
-  } else if (
-    host.length > 253 ||
-    !host.includes(".") ||
-    host.split(".").some((part) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(part)) ||
-    /(^|\.)(localhost|local|internal|home\.arpa)$/i.test(host)
-  ) {
-    return null;
-  }
-  return target;
-}
 
 export function reportDetails(details: string) {
   if (typeof details !== "string" || details.length > detailsLimit) return null;
