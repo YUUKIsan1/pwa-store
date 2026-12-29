@@ -69,7 +69,7 @@ export function Checker({ samples }: { samples: Pick<App, "slug" | "url" | "name
               </p>
             )}
             <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 text-[13px] md:justify-start md:gap-x-4">
-              <span className="text-muted">サンプルで試す</span>
+              {samples.length > 0 && <span className="text-muted">サンプルで試す</span>}
               {samples.map((app) => (
                 <button
                   key={app.slug}

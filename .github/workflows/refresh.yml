@@ -10,6 +10,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
+  issues: read
   contents: write
   pull-requests: write
 
@@ -26,8 +27,24 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: 未処理の通報を確認するためタイトルだけを抽出
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -o pipefail
+          file="$RUNNER_TEMP/reports.jsonl"
+          if gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" --paginate |
+            jq -c '.[] | select(.pull_request == null and (.title | startswith("【通報】"))) | .title' > "$file.tmp"; then
+            mv "$file.tmp" "$file"
+          else
+            echo "::warning::通報一覧を取得できませんでした。再診断は続行します。"
+          fi
       - name: 掲載先を診断して差分を記録
         id: diagnosis
+        env:
+          LISTINGS_MONITOR_URL: ${{ secrets.LISTINGS_MONITOR_URL }}
+          LISTINGS_REPORTS_FILE: ${{ runner.temp }}/reports.jsonl
         run: |
           npm run --silent refresh | tee "$RUNNER_TEMP/refresh.md" >> "$GITHUB_STEP_SUMMARY"
         shell: bash
@@ -40,5 +57,5 @@ jobs:
       - name: 更新PRの有無にかかわらず未確認の掲載先を知らせる
         if: steps.diagnosis.outputs.needs_review == 'true'
         run: |
-          echo "::error::再確認が必要な掲載先があります。実行サマリーの対象と理由を確認してください。"
+          echo "::error::再診断・通報・監視履歴に確認事項があります。実行サマリーで対象と理由を確認してください。"
           exit 1

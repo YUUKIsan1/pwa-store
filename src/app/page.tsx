@@ -1,11 +1,23 @@
 import Link from "next/link";
 import { ChevronRight, ShieldCheck } from "lucide-react";
+import { listingStatus } from "@/lib/listing-status";
+import { ListingNotice } from "@/components/listing-notice";
+import { ListingHistory } from "@/components/listing-history";
 import { Directory } from "@/components/directory";
 
-export default function Home() {
+export default async function Home() {
+  const status = await listingStatus();
+  return (
+    <ListingHistory status={status}>
+      {status.unavailable ? <ListingNotice unavailable /> : <Storefront paused={status.paused} guarded={status.guarded} />}
+    </ListingHistory>
+  );
+}
+
+function Storefront({ paused, guarded }: { paused: string[]; guarded: boolean }) {
   return (
     <div className="wrap">
-      <Directory />
+      <Directory paused={paused} guarded={guarded} />
       <section id="about" className="my-7 grid grid-cols-[auto_1fr] items-center gap-x-3 rounded-2xl bg-mist p-4 sm:my-10 sm:grid-cols-[auto_1fr_auto] sm:gap-x-4 sm:p-6">
         <ShieldCheck size={24} className="text-brand" aria-hidden />
         <div>

@@ -6,6 +6,8 @@ import { ArrowLeft, CircleAlert, LoaderCircle } from "lucide-react";
 import { apps, type App } from "@/data/apps";
 import { Checker } from "@/components/checker";
 import { Result, shareUrls } from "@/components/result";
+import { listingStatus } from "@/lib/listing-status";
+import { ListingHistory } from "@/components/listing-history";
 import { inspect } from "@/lib/check";
 import { checkBudget } from "@/lib/intake-db";
 import { CheckError } from "@/lib/network";
@@ -89,10 +91,13 @@ async function Diagnosis({ input }: { input?: string }) {
 export default async function CheckPage({ searchParams }: Props) {
   const { url } = await searchParams;
   if (url === undefined) {
+    const status = await listingStatus();
     return (
-      <div className="pb-10 [&_.hero_button]:min-w-11">
-        <Checker samples={samples} />
-      </div>
+      <ListingHistory status={status}>
+        <div className="pb-10 [&_.hero_button]:min-w-11">
+          <Checker samples={samples.filter((app) => !status.paused.includes(app.slug))} />
+        </div>
+      </ListingHistory>
     );
   }
   return (

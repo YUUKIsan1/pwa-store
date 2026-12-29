@@ -1,5 +1,6 @@
 import { apps } from "@/data/apps";
 import checks from "@/data/checks.json";
+import { listingStatus } from "@/lib/listing-status";
 import { lastCheck } from "@/lib/directory";
 
 function escapeXML(text: string) {
@@ -20,6 +21,24 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
     return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
   }
 
+  const headers = {
+    "Content-Type": "image/svg+xml; charset=utf-8",
+    "Content-Security-Policy": "default-src 'none'; sandbox",
+    "X-Content-Type-Options": "nosniff",
+  };
+  const { unavailable, paused } = await listingStatus();
+  if (paused.includes(slug)) {
+    const label = unavailable ? "掲載状況を確認できません" : "掲載停止中";
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="264" height="60" role="img" aria-label="PWA Store · ${label}">
+  <rect width="264" height="60" rx="12" fill="#303848"/>
+  <g font-family="sans-serif" fill="white" text-anchor="middle">
+    <text x="132" y="21" font-size="12">PWA Store</text>
+    <text x="132" y="44" font-size="16" font-weight="bold">${label}</text>
+  </g>
+</svg>`;
+    return new Response(svg, { headers: { ...headers, "Cache-Control": "no-store" } });
+  }
+
   const { score, rank } = lastCheck(app);
   const name = escapeXML(app.name);
   // Leave 10px between a long name at x=55 and the score panel at x=165.
@@ -36,12 +55,5 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
     <text x="228" y="35" font-size="14" text-anchor="middle">${score}/100</text>
   </g>
 </svg>`;
-  return new Response(svg, {
-    headers: {
-      "Content-Type": "image/svg+xml; charset=utf-8",
-      "Cache-Control": "public, max-age=3600, s-maxage=86400",
-      "Content-Security-Policy": "default-src 'none'; sandbox",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
+  return new Response(svg, { headers: { ...headers, "Cache-Control": "public, max-age=0, must-revalidate" } });
 }

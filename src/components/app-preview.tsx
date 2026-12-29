@@ -8,10 +8,11 @@ import type { Screen } from "@/data/app-details";
 
 type Props = Pick<App, "name" | "slug" | "gettingStarted"> & {
   screen?: Screen;
+  guarded: boolean;
   nextStep: string;
 };
 
-export function AppPreview({ screen, name, slug, gettingStarted, nextStep }: Props) {
+export function AppPreview({ screen, name, slug, gettingStarted, nextStep, guarded }: Props) {
   const [failed, setFailed] = useState(false);
   const src = `/screens/${slug}.jpg`;
 
@@ -54,7 +55,10 @@ export function AppPreview({ screen, name, slug, gettingStarted, nextStep }: Pro
       </a>
       <figcaption className="mt-2 flex flex-wrap items-center justify-between gap-x-2 text-xs text-muted">
         <span>{screen.demo ? "公式デモ" : "利用画面"} · {name}</span>
-        <a href={screen.source} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-8 items-center gap-1 hover:text-brand hover:underline">
+        <a
+          href={guarded ? `/open/${slug}?source=screen` : screen.source}
+          target="_blank" rel="noopener noreferrer" className="inline-flex min-h-8 items-center gap-1 hover:text-brand hover:underline"
+        >
           画面の出典 <ArrowUpRight aria-hidden size={14} />
         </a>
       </figcaption>

@@ -4,6 +4,9 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { ArrowUpRight, ChevronDown, Flag, Globe, MonitorCheck, ScanSearch } from "lucide-react";
 import { apps, type App } from "@/data/apps";
+import { listingStatus } from "@/lib/listing-status";
+import { ListingNotice } from "@/components/listing-notice";
+import { ListingHistory } from "@/components/listing-history";
 import { nextStep, observations } from "@/data/app-details";
 import { verifiedUsage } from "@/data/usage";
 import { AppActions } from "@/components/app-actions";
@@ -29,6 +32,10 @@ async function lookup({ params }: Props) {
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const app = await lookup(props);
+  const status = await listingStatus();
+  if (status.paused.includes(app.slug)) {
+    return { title: status.unavailable ? "掲載状況を確認できません" : "掲載停止中", robots: { index: false, follow: false } };
+  }
   const deployment = process.env.VERCEL_ENV === "production"
     ? process.env.VERCEL_PROJECT_PRODUCTION_URL
     : process.env.VERCEL_URL;
@@ -45,7 +52,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   };
 }
 
-function Usage({ slug }: { slug: App["slug"] }) {
+function Usage({ slug, guarded }: { slug: App["slug"]; guarded: boolean }) {
   const usage = verifiedUsage[slug];
   return (
     <section aria-label="利用条件" className="mt-5 border-t border-line pt-4">
@@ -62,7 +69,10 @@ function Usage({ slug }: { slug: App["slug"] }) {
       {usage ? (
         <p className="mt-2 text-xs leading-5 text-muted">
           {usage.scope}に限ります。{" "}
-          <a href={usage.source} rel="noopener noreferrer" target="_blank" className="inline-flex items-center gap-1 text-brand hover:underline">
+          <a
+            href={guarded ? `/open/${slug}?source=usage` : usage.source}
+            rel="noopener noreferrer" target="_blank" className="inline-flex items-center gap-1 text-brand hover:underline"
+          >
             {checkedDate(usage.checkedOn)} 確認 <ArrowUpRight size={13} aria-hidden />
           </a>
         </p>
@@ -113,6 +123,17 @@ function CheckSummary({ report }: { report: Report }) {
 
 export default async function AppDetails(props: Props) {
   const app = await lookup(props);
+  const status = await listingStatus();
+  return (
+    <ListingHistory status={status}>
+      {status.paused.includes(app.slug)
+        ? <ListingNotice unavailable={status.unavailable} />
+        : <PublishedApp app={app} guarded={status.guarded} />}
+    </ListingHistory>
+  );
+}
+
+function PublishedApp({ app, guarded }: { app: App; guarded: boolean }) {
   const report = lastCheck(app);
   const observation = observations[app.slug];
   return (
@@ -146,10 +167,10 @@ export default async function AppDetails(props: Props) {
           </div>
           <p className="mt-5 text-xl font-bold tracking-tight sm:mt-7 sm:text-2xl">{app.tagline}</p>
           <p className="mt-2 mb-5 text-sm leading-6 text-muted sm:mb-6 sm:text-base sm:leading-7">{app.description}</p>
-          <AppActions slug={app.slug} name={app.name} url={app.url} tagline={app.tagline} />
-          <Usage slug={app.slug} />
+          <AppActions slug={app.slug} name={app.name} url={guarded ? `/open/${app.slug}` : app.url} tagline={app.tagline} />
+          <Usage slug={app.slug} guarded={guarded} />
         </div>
-        <AppPreview key={app.slug} slug={app.slug} name={app.name} screen={observation?.screen}
+        <AppPreview key={app.slug} slug={app.slug} name={app.name} screen={observation?.screen} guarded={guarded}
           gettingStarted={app.gettingStarted} nextStep={nextStep[app.slug]} />
       </div>
       <div className="grid items-start gap-6 border-t border-line py-7 lg:grid-cols-2 lg:gap-12 lg:py-10">

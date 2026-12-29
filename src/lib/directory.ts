@@ -57,7 +57,7 @@ type SearchItem = {
 };
 
 // 診断の展開と検索対象の正規化は入力のたびに繰り返さない。
-export function createSearch<T extends SearchItem>(
+function createCatalog<T extends SearchItem>(
   source: readonly T[],
   reports: Record<string, CheckRecord>,
   usageBySlug: Record<string, VerifiedUsage | undefined>,
@@ -77,7 +77,7 @@ export function createSearch<T extends SearchItem>(
     return { app: { ...app, score, rank, checkedAt }, text };
   });
 
-  return function search({
+  function search({
     category = "すべて",
     term = "",
     rank = "all",
@@ -85,9 +85,9 @@ export function createSearch<T extends SearchItem>(
     noLogin,
     free,
     saved,
-  }: DirectoryFilters = {}) {
+  }: DirectoryFilters = {}, entries = index) {
     const query = parseQuery(term);
-    const results = index
+    const results = entries
       .filter(({ app, text }) => {
         if (rank !== "all" && rank !== app.rank) return false;
         if (saved && !saved.has(app.slug)) return false;
@@ -100,7 +100,24 @@ export function createSearch<T extends SearchItem>(
       .map(({ app }) => app);
     if (order === "score") results.sort((a, b) => b.score - a.score);
     return results;
-  };
+  }
+
+  return { index, search };
 }
 
-export const filterApps = createSearch(apps, checks, verifiedUsage);
+export function createSearch<T extends SearchItem>(
+  source: readonly T[],
+  reports: Record<string, CheckRecord>,
+  usageBySlug: Record<string, VerifiedUsage | undefined>,
+) {
+  return createCatalog(source, reports, usageBySlug).search;
+}
+
+const { index: searchIndex, search: filterApps } = createCatalog(apps, checks, verifiedUsage);
+export { filterApps };
+
+export function publishedIndex(paused: readonly string[]) {
+  if (!paused.length) return searchIndex;
+  const hidden = new Set(paused);
+  return searchIndex.filter(({ app }) => !hidden.has(app.slug));
+}

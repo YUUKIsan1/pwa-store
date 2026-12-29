@@ -244,9 +244,12 @@ test("switching apps points the badge, both snippets and guide at the stored dia
       await embed.getByRole("button", { name: new RegExp(format) }).click();
       const value = await page.evaluate(() => sessionStorage.getItem("copied"));
       expect(value).toBe(await embed.getByLabel(`${format}の埋め込みコード`).textContent());
+      expect(value).not.toContain("Verified");
       if (format === "Markdown") {
+        expect(value).toContain("![PWA Storeで掲載状況を確認]");
         expect(value).toContain(`](${baseURL}${image})](${baseURL}${detail})`);
       } else {
+        expect(value).toContain('alt="PWA Storeで掲載状況を確認"');
         expect(value).toContain(`href="${baseURL}${detail}"`);
         expect(value).toContain(`src="${baseURL}${image}"`);
       }

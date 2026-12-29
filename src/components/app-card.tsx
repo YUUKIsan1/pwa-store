@@ -12,9 +12,10 @@ type CardProps = {
   onSave: (keyboard: boolean) => void;
   onDetails?: () => void;
   onLaunch?: () => void;
+  guarded?: boolean;
 };
 
-export function AppCard({ app, variant, saved, onSave, onDetails, onLaunch }: CardProps) {
+export function AppCard({ app, variant, saved, onSave, onDetails, onLaunch, guarded }: CardProps) {
   const cover = variant === "cover";
   const listing = variant === "listing";
   const site = new URL(app.url).hostname;
@@ -75,7 +76,7 @@ export function AppCard({ app, variant, saved, onSave, onDetails, onLaunch }: Ca
           <Bookmark size={19} aria-hidden fill={saved ? "currentColor" : "none"} />
         </button>
         <a
-          href={app.url}
+          href={guarded ? `/open/${app.slug}` : app.url}
           onClick={onLaunch}
           onAuxClick={(event) => { if (event.button === 1) onLaunch?.(); }}
           target="_blank"
