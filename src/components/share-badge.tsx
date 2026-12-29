@@ -2,12 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, BadgeCheck, Check, Copy, Link2 } from "lucide-react";
 import type { App } from "@/data/apps";
 
 const subscribe = () => () => {};
-function useOrigin() {
+export function useOrigin() {
   return useSyncExternalStore(
     subscribe,
     () => window.location.origin,
@@ -15,7 +15,9 @@ function useOrigin() {
   );
 }
 
-function CopyButton({ value, format }: { value: string; format?: string }) {
+function CopyButton({
+  value, format, linkName = "結果リンク",
+}: { value: string; format?: string; linkName?: string }) {
   const [status, setStatus] = useState<"idle" | "copied" | "manual">("idle");
   useEffect(() => {
     if (status !== "copied") return;
@@ -32,8 +34,8 @@ function CopyButton({ value, format }: { value: string; format?: string }) {
     }
   }
 
+  const label = format ? "コピー" : `${linkName}をコピー`;
   const Icon = status === "copied" ? Check : format ? Copy : Link2;
-  const label = format ? "コピー" : "結果リンクをコピー";
   return (
     <>
       <button
@@ -42,8 +44,8 @@ function CopyButton({ value, format }: { value: string; format?: string }) {
         onClick={copy}
         className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl font-bold transition ${
           format
-            ? "px-3 text-xs text-brand hover:bg-blue-50"
-            : "bg-brand px-3 text-[13px] text-white hover:bg-blue-700 sm:px-4 sm:text-sm"
+            ? "px-3 text-xs text-brand hover:bg-wash"
+            : "bg-[#2456db] px-3 text-[13px] text-white hover:bg-blue-700 sm:px-4 sm:text-sm"
         }`}
       >
         <Icon size={16} aria-hidden />
@@ -55,7 +57,7 @@ function CopyButton({ value, format }: { value: string; format?: string }) {
           コピーできませんでした。{format ? "下のコード" : "下のリンク"}を選択してコピーしてください。
           {!format && (
             <input
-              aria-label="結果リンク"
+              aria-label={linkName}
               className="field mt-2"
               value={value}
               readOnly
@@ -65,6 +67,25 @@ function CopyButton({ value, format }: { value: string; format?: string }) {
         </div>
       )}
     </>
+  );
+}
+
+export function ShareActions({
+  url, title, linkName,
+}: { url: string; title: string; linkName?: string }) {
+  const intent = new URLSearchParams({ text: title, url });
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <CopyButton key={url} value={url} linkName={linkName} />
+      <a
+        href={url ? `https://x.com/intent/tweet?${intent}` : undefined}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl bg-slate-950 px-3 text-[13px] font-bold text-white transition hover:bg-slate-800 sm:px-4 sm:text-sm"
+      >
+        X でシェア <ArrowUpRight size={15} aria-hidden />
+      </a>
+    </div>
   );
 }
 
@@ -90,20 +111,9 @@ export function ShareLinks({ target, path, needsRecheck }: ShareProps) {
     );
   }
   const url = origin ? new URL(path, origin).href : "";
-  const intent = new URLSearchParams({ text: "PWA 安全チェッカーの診断結果", url });
   return (
     <div className="mt-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <CopyButton key={url} value={url} />
-        <a
-          href={url ? `https://x.com/intent/tweet?${intent}` : undefined}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl bg-slate-950 px-3 text-[13px] font-bold text-white transition hover:bg-slate-800 sm:px-4 sm:text-sm"
-        >
-          X でシェア <ArrowUpRight size={15} aria-hidden />
-        </a>
-      </div>
+      <ShareActions url={url} title="PWA 安全チェッカーの診断結果" />
       <p className="mt-2 text-xs leading-5 wrap-anywhere text-muted">
         リンクを開くと共有したURLを再診断します。
         <span className="block">共有するURL　{target}</span>
@@ -130,9 +140,28 @@ function Snippet({ format, code }: { format: string; code: string }) {
   );
 }
 
+const diagnosisId = "diagnosis";
+
+function revealDiagnosis() {
+  const details = document.getElementById(diagnosisId)?.closest("details");
+  if (!details) return;
+  details.open = true;
+  details.querySelector("summary")?.focus({ preventScroll: true });
+  details.scrollIntoView();
+}
+
+export function DiagnosisAnchor({ children }: { children: ReactNode }) {
+  // クライアント遷移や履歴の復元時にも、バッジのリンク先を展開する。
+  useLayoutEffect(() => {
+    if (window.location.hash === `#${diagnosisId}`) revealDiagnosis();
+  }, []);
+
+  return <div id={diagnosisId} className="scroll-mt-16 pb-6">{children}</div>;
+}
+
 export function BadgeEmbed({ app, guide = false }: { app: App; guide?: boolean }) {
   const origin = useOrigin();
-  const detail = `/apps/${app.slug}`;
+  const detail = `/apps/${app.slug}#${diagnosisId}`;
   const image = `/api/badge/${app.slug}`;
   const markdown = `[![PWA Store Verified](${origin}${image})](${origin}${detail})`;
   const html = `<a href="${origin}${detail}"><img src="${origin}${image}" alt="PWA Store Verified" width="264" height="60"></a>`;
@@ -149,7 +178,17 @@ export function BadgeEmbed({ app, guide = false }: { app: App; guide?: boolean }
           backgroundSize: "13px 13px",
         }}
       >
-        <Link href={detail} className="rounded-xl shadow-lg shadow-blue-950/10">
+        <Link
+          href={detail}
+          className="rounded-xl shadow-lg shadow-blue-950/10"
+          onNavigate={(event) => {
+            if (guide) return;
+            // 詳細内では履歴を増やさず、検索した一覧へ一度で戻れるようにする。
+            event.preventDefault();
+            window.history.replaceState(window.history.state, "", `#${diagnosisId}`);
+            revealDiagnosis();
+          }}
+        >
           <Image
             src={image}
             alt={`${app.name} の安全バッジと診断結果`}

@@ -4,12 +4,18 @@ type VerifiedUsage = {
   scope: string;
   source: string;
   checkedOn: string;
-  noLogin?: true;
+  noLogin?: boolean;
   free?: true;
 };
 
 // 確認した操作に限り登録する。未確認の項目は省略し、紹介文や診断スコアから推定しない。
 export const verifiedUsage: Partial<Record<App["slug"], VerifiedUsage>> = {
+  renote: {
+    scope: "自分の作業盤の利用",
+    source: "https://re-note-bate-frontend.vercel.app/login?next=%2Fdashboard",
+    checkedOn: "2026-12-29",
+    noLogin: false,
+  },
   squoosh: {
     scope: "画像の圧縮",
     source: "https://squoosh.app/", // 公式サンプルの圧縮結果と保存リンクを確認
@@ -38,9 +44,38 @@ export const verifiedUsage: Partial<Record<App["slug"], VerifiedUsage>> = {
     noLogin: true,
     free: true,
   },
+  devdocs: {
+    scope: "APIの検索",
+    source: "https://devdocs.io/",
+    checkedOn: "2026-12-29",
+    noLogin: true,
+    free: true,
+  },
+  monkeytype: {
+    scope: "英単語の入力練習",
+    source: "https://monkeytype.com/",
+    checkedOn: "2026-12-29",
+    noLogin: true,
+    free: true,
+  },
+  svgomg: {
+    scope: "デモ画像の最適化",
+    source: "https://jakearchibald.github.io/svgomg/",
+    checkedOn: "2026-12-29",
+    noLogin: true,
+    free: true,
+  },
+  geogebra: {
+    scope: "数式のグラフ表示",
+    source: "https://www.geogebra.org/calculator",
+    checkedOn: "2026-12-29",
+    noLogin: true,
+    free: true,
+  },
 };
 
 export function usageLabels(slug: App["slug"]) {
   const usage = verifiedUsage[slug];
-  return [usage?.noLogin && "ログイン不要", usage?.free && "無料"].filter(Boolean).join("・");
+  const login = usage?.noLogin === undefined ? "" : usage.noLogin ? "ログイン不要" : "ログインが必要";
+  return [login, usage?.free && "無料"].filter(Boolean).join("・");
 }

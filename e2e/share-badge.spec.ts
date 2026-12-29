@@ -223,7 +223,7 @@ for (const { input, status, finalOrigin } of [
   });
 }
 
-test("switching apps updates the badge, both snippets and detail links", async ({ page, baseURL }) => {
+test("switching apps points the badge, both snippets and guide at the stored diagnosis", async ({ page, baseURL }) => {
   await clipboard(page);
   await page.goto("/badges");
   const selector = page.getByRole("navigation", { name: "バッジを表示するアプリ" });
@@ -231,9 +231,10 @@ test("switching apps updates the badge, both snippets and detail links", async (
   for (const { slug, name } of [...apps.slice(1), apps[0]]) {
     await selector.getByRole("link", { name: new RegExp(name) }).click();
     await expect(embed.getByRole("heading", { level: 2 })).toContainText(name);
-    const detail = `/apps/${slug}`;
+    const detail = `/apps/${slug}#diagnosis`;
     const image = `/api/badge/${slug}`;
     await expect(embed.locator("img")).toHaveAttribute("src", image);
+    await expect(embed.getByRole("link", { name: `${name} の安全バッジと診断結果` })).toHaveAttribute("href", detail);
     await embed.locator("img").evaluate((node: HTMLImageElement) => node.decode());
     await expect(embed.getByRole("link", { name: "リンク先の診断結果を見る" })).toHaveAttribute(
       "href",
@@ -253,11 +254,49 @@ test("switching apps updates the badge, both snippets and detail links", async (
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
   await embed.getByRole("link", { name: "リンク先の診断結果を見る" }).click();
-  await expect(page).toHaveURL(`/apps/${apps[0].slug}`);
+  await expect(page).toHaveURL(`/apps/${apps[0].slug}#diagnosis`);
+  await expect(page.getByRole("heading", { name: "診断結果", exact: true })).toBeInViewport();
+  await expect(embed).toBeHidden();
+  await page.getByText("安全バッジの埋め込み", { exact: true }).click();
   await page.evaluate(() => sessionStorage.setItem("deny", "true"));
   await embed.getByRole("button", { name: /HTML/ }).click();
   await expect(embed.getByRole("status")).toContainText("下のコードを選択");
   await expect(embed.getByLabel("HTMLの埋め込みコード")).toContainText(
     `${baseURL}/api/badge/${apps[0].slug}`,
   );
+});
+
+test("badge deep links reveal the diagnosis while ordinary app links keep it collapsed", async ({ page }) => {
+  const path = "/apps/excalidraw";
+  const heading = page.getByRole("heading", { name: "診断結果", exact: true });
+  await page.goto("/");
+  const search = page.getByRole("searchbox");
+  await search.fill("ホワイトボード");
+  await page.getByRole("link", { name: "Excalidrawの詳細" }).click();
+  await expect(page).toHaveURL(path);
+  await expect(heading).toBeHidden();
+  await page.getByText("安全バッジの埋め込み", { exact: true }).click();
+  const badge = page.getByRole("link", { name: "Excalidraw の安全バッジと診断結果" });
+  await badge.click();
+  await expect(page).toHaveURL(path + "#diagnosis");
+  await expect(heading).toBeInViewport();
+  await page.getByText("技術情報・診断結果").click();
+  await expect(heading).toBeHidden();
+  await badge.click();
+  await expect(heading).toBeInViewport();
+  await page.goBack();
+  await expect(search).toHaveValue("ホワイトボード");
+  await page.goForward();
+  await expect(page).toHaveURL(path + "#diagnosis");
+  await expect(heading).toBeInViewport();
+
+  // 先頭のリンクから戻ると履歴のスクロール位置も先頭になる。展開状態を確認する。
+  await page.getByRole("link", { name: "アプリ一覧に戻る" }).click();
+  await expect(search).toHaveValue("ホワイトボード");
+  await page.goForward();
+  await expect(heading).toBeVisible();
+
+  await page.goto("/apps/squoosh#diagnosis");
+  await expect(heading).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "Squoosh", exact: true })).toBeVisible();
 });

@@ -1,0 +1,94 @@
+import type { App } from "./apps";
+
+export type Screen = {
+  source: string;
+  alt: string;
+  demo?: boolean;
+};
+
+type Observation = {
+  device: string;
+  checkedOn: string;
+  action: string;
+  screen?: Screen;
+};
+
+// 端末で試した範囲だけを記録する。週次のURL診断や公式の案内とは独立。
+const mac = { device: "Mac（Codex内ブラウザ）", checkedOn: "2026-12-29" };
+
+export const observations: Partial<Record<App["slug"], Observation>> = {
+  renote: {
+    ...mac,
+    action: "公開デモと利用開始時のログイン画面を確認しました。ログイン後の操作は未確認です。",
+    screen: {
+      source: "https://re-note-bate-frontend.vercel.app/",
+      alt: "進行中のプロジェクト、今日のタスク、最近のメモが並ぶ作業盤",
+      demo: true,
+    },
+  },
+  squoosh: {
+    ...mac,
+    action: "サンプル写真を圧縮し、元の画像と比較して保存リンクを確認しました。",
+    screen: {
+      source: "https://squoosh.app/",
+      alt: "レッサーパンダの写真を左右で比較し、圧縮後の容量を確認する画面",
+    },
+  },
+  excalidraw: {
+    ...mac,
+    action: "Mermaidのテキストから日本語のフローチャートを作成しました。",
+    screen: {
+      source: "https://excalidraw.com/",
+      alt: "「アプリを探す」から始まる手描き風のフローチャート",
+    },
+  },
+  devdocs: {
+    ...mac,
+    action: "「querySelector」を入力し、該当するAPIの候補を表示しました。",
+    screen: {
+      source: "https://devdocs.io/help#shortcuts",
+      alt: "querySelectorの検索候補とキーボードショートカットの一覧",
+    },
+  },
+  drawio: {
+    ...mac,
+    action: "図の新規作成を選び、フローチャートのテンプレートを表示しました。",
+    screen: {
+      source: "https://app.diagrams.net/",
+      alt: "フローチャートのひな形を選べるテンプレート一覧",
+    },
+  },
+  monkeytype: {
+    ...mac,
+    action: "英単語を入力し、タイマーの開始と入力箇所の変化を確認しました。",
+    screen: {
+      source: "https://monkeytype.com/",
+      alt: "英単語の入力中に残り時間と入力済みの文字を示す練習画面",
+    },
+  },
+  svgomg: {
+    ...mac,
+    action: "デモのSVGを開き、最適化後のプレビューと容量を確認しました。",
+    screen: {
+      source: "https://jakearchibald.github.io/svgomg/",
+      alt: "赤い車のSVGのプレビューと最適化の設定、変更前後の容量",
+    },
+  },
+  geogebra: {
+    ...mac,
+    action: "「x²」を入力して、放物線を描画しました。",
+  },
+};
+
+export const nextStep: Record<App["slug"], string> = {
+  renote: "プロジェクトに最初のタスクを追加",
+  squoosh: "境界線を動かして画質を見比べ、保存",
+  excalidraw: "図形を矢印でつないで流れを表現",
+  devdocs: "候補から調べたい項目を選択",
+  photopea: "文字ツールを選び、写真の上をクリックして入力",
+  drawio: "新しい図を作成し、ひな形を選択",
+  monkeytype: "制限時間内に次の単語へ進む",
+  svgomg: "設定を切り替えて仕上がりと容量を比較",
+  geogebra: "「y = 2x²」に変えてグラフの形を比較",
+  tldraw: "付箋にアイデアを書き、近いものをひとまとめに",
+};
