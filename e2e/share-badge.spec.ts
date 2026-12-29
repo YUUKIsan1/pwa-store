@@ -254,6 +254,8 @@ test("switching apps updates the badge, both snippets and detail links", async (
   }
   await embed.getByRole("link", { name: "リンク先の診断結果を見る" }).click();
   await expect(page).toHaveURL(`/apps/${apps[0].slug}`);
+  await expect(embed).toBeHidden();
+  await page.getByText("安全バッジの埋め込み", { exact: true }).click();
   await page.evaluate(() => sessionStorage.setItem("deny", "true"));
   await embed.getByRole("button", { name: /HTML/ }).click();
   await expect(embed.getByRole("status")).toContainText("下のコードを選択");

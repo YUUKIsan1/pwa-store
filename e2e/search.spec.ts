@@ -22,7 +22,9 @@ test("search by purpose, full-width tags and verified usage, then remove individ
   await ui.search.fill("＃ホワイトボード　お絵描き");
   await expect(ui.names).toHaveText(["Excalidraw", "tldraw"]);
   await ui.search.fill("ログイン不要");
-  await expect(ui.names).toHaveText(["Squoosh", "Excalidraw", "Photopea", "draw.io"]);
+  await expect(ui.names).toHaveText([
+    "Squoosh", "Excalidraw", "DevDocs", "Photopea", "draw.io", "Monkeytype", "SVGOMG", "GeoGebra",
+  ]);
   await ui.search.fill("お絵描き");
   await ui.button("絞り込み").click();
   await ui.button("ログイン不要").click();
@@ -49,7 +51,14 @@ test("details return to both whiteboards, with no search text in any URL or shar
   await page.getByRole("link", { name: "Excalidrawの詳細" }).press("Enter");
   await expect(page).toHaveURL("/apps/excalidraw");
   await expect(page.getByRole("link", { name: "アプリを開く" })).toHaveAttribute("href", "https://excalidraw.com");
-  const share = page.getByRole("link", { name: "X でシェア" });
+  await page.getByRole("button", { name: "紹介ページを共有" }).click();
+  const dialog = page.getByRole("dialog");
+  const appShare = new URL((await dialog.getByRole("link", { name: "X でシェア" }).getAttribute("href"))!);
+  expect(appShare.searchParams.get("url")).toEqual(page.url());
+  expect(decodeURIComponent(appShare.href)).not.toContain(term);
+  await dialog.getByRole("button", { name: "閉じる" }).click();
+  await page.getByText("技術情報・診断結果").click();
+  const share = page.getByRole("region", { name: "診断結果" }).getByRole("link", { name: "X でシェア" });
   await expect(share).toHaveAttribute("href", /intent\/tweet/);
   const intent = new URL((await share.getAttribute("href"))!);
   const target = new URL(intent.searchParams.get("url")!);

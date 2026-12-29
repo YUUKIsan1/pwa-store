@@ -106,7 +106,7 @@ test("usage labels have dated evidence, and unverified fields never pass a usage
   for (const app of apps) {
     const usage = verifiedUsage[app.slug];
     if (usage) {
-      assert.ok(usage.noLogin || usage.free);
+      assert.ok(usage.noLogin !== undefined || usage.free);
       assert.ok(usage.scope.trim());
       assert.equal(new URL(usage.source).protocol, "https:");
       assert.match(usage.checkedOn, /^\d{4}-\d{2}-\d{2}$/);

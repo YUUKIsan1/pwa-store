@@ -85,6 +85,8 @@ test("published details retain the scoring version of each stored check", async 
     const legacy = !("version" in checks[app.slug]);
     await page.goto("/apps/" + app.slug);
     const result = page.getByRole("region", { name: "診断結果" });
+    await expect(result).toBeHidden();
+    await page.getByText("技術情報・診断結果").click();
     await expect(result.getByRole("listitem")).toHaveCount(legacy ? 15 : 17);
     const csp = result.getByRole("listitem").filter({ hasText: "Content-Security-Policy" });
     await expect(csp).toContainText(legacy ? "/ 10点" : "/ 6点");

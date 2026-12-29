@@ -29,7 +29,8 @@ export function Guide() {
   return (
     <section className="surface p-5 sm:p-6">
       <h2 className="text-lg font-bold">ホーム画面に追加</h2>
-      <div role="tablist" aria-label="端末とブラウザ" className="my-5 flex rounded-xl bg-slate-100 p-1">
+      <p className="mt-1 text-xs leading-5 text-muted">一般的な手順です。表示は端末やサイトにより異なります。</p>
+      <div role="tablist" aria-label="端末とブラウザ" className="my-5 flex rounded-xl bg-mist p-1">
         {guides.map(({ label }, i) => (
           <button
             key={label}
@@ -46,7 +47,7 @@ export function Guide() {
               select(next);
               document.getElementById(`tab-${next}`)?.focus();
             }}
-            className="min-h-11 flex-1 rounded-lg text-[13px] font-bold text-muted aria-selected:bg-white aria-selected:text-brand aria-selected:shadow-sm"
+            className="min-h-11 flex-1 rounded-lg text-[13px] font-bold text-muted aria-selected:bg-paper aria-selected:text-brand aria-selected:shadow-sm"
           >
             {label}
           </button>
@@ -56,7 +57,7 @@ export function Guide() {
         <ol className="space-y-5">
           {guides[index].steps.map(([Icon, text], n) => (
             <li key={n} className="flex items-start gap-3 text-sm leading-6">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-brand">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-wash text-brand">
                 <Icon size={20} />
               </span>
               <span>

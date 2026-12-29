@@ -28,6 +28,23 @@ npm start
 - 「ログイン不要」と「無料」は、検索欄でも絞り込みでも[確認記録](src/data/usage.ts)を参照します。公式の説明またはログインせずに試せる公開サンプルで確認した機能の範囲、確認元、確認日を記録し、確認できた項目だけ `noLogin` と `free` を個別に設定します。未確認のアプリも通常の検索で見つかります。週次のURL診断では利用条件を判定しません。
 - 一覧から同じタブで詳細を開くと、検索条件はその一覧のブラウザ履歴に残ります。「アプリ一覧に戻る」とブラウザの戻る操作で復元できます。検索語はURL、共有リンク、ブックマーク用のローカルストレージには含めません。直リンクから戻ったときとヘッダーの「アプリ一覧」では全件を表示します。
 
+## アプリ詳細の更新
+
+- [動作確認の記録](src/data/app-details.ts) に、試した端末・ブラウザ、日付、操作を記入します。2026年12月29日の記録はMac上での確認です。スマートフォン向けの追加手順は一般的な案内です。画面幅を変えたテスト、設定ファイル、週次の診断から、実機での動作、オフライン利用やデータの処理場所を推定しません。
+- 利用条件は[検索と同じ記録](src/data/usage.ts)を使います。`noLogin` はログイン不要なら `true`、必要なら `false`、未確認なら省略します。登録・支払いをせず試せた操作でも、その範囲を超えて無料とは扱いません。
+- 利用画面は出典を確認して `public/screens/<slug>.jpg` に保存し、`screen` に出典URLと代替テキストを記録します。今回は下記の公開画面を撮影し、個別の掲載許諾は取得していません。画像がない場合や読み込めない場合には2段階の手順を表示します。
+- 共有ボタンは現在のサイトの `/apps/<slug>` にリンクします。紹介用の `/apps/<slug>/og` は掲載アイコンからビルド時に生成します。OGPのサイトはVercelの本番ドメインまたはプレビューURLを使用し、未設定時は `https://pwa-store-sigma.vercel.app` を使います。技術情報内の診断共有は従来の `/check?url=...` のままです。
+
+| 画面の出典 | 表示内容 |
+| --- | --- |
+| [ReNote](https://re-note-bate-frontend.vercel.app/) | 公式デモの「今日の作業盤」 |
+| [Squoosh](https://squoosh.app/) | 公式サンプル「Large photo」の圧縮前後 |
+| [Excalidraw](https://excalidraw.com/) | この紹介用に作成した図 |
+| [DevDocs](https://devdocs.io/help#shortcuts) | querySelectorの検索候補 |
+| [draw.io](https://app.diagrams.net/) | 新規作成用テンプレート |
+| [Monkeytype](https://monkeytype.com/) | 英単語の入力練習 |
+| [SVGOMG](https://jakearchibald.github.io/svgomg/) | 公式デモの最適化プレビュー |
+
 ## 診断の読み方
 
 `POST /api/check` に `application/json` で `{"url":"https://squoosh.app"}` を送ります。応答には合計点 `score`、ランク `rank`、確認時刻 `checkedAt`、各項目の判定・配点・根拠・改善案 `items` を含みます。

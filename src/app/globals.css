@@ -2,6 +2,8 @@
 
 @theme {
   --color-brand: #1858e9;
+  --color-paper: #fff;
+  --color-advice: #7b3306;
   --color-ink: #101e3c;
   --color-muted: #566680;
   --color-line: #dfe6f0;
@@ -63,10 +65,10 @@
       0 3px 7px #1d4ed82b;
   }
   .field {
-    @apply w-full min-w-0 rounded-xl border border-slate-300 bg-white px-4 py-3 text-base font-normal text-ink transition focus:border-brand focus:ring-3 focus:ring-blue-100 focus:outline-hidden;
+    @apply w-full min-w-0 rounded-xl border border-slate-300 bg-paper px-4 py-3 text-base font-normal text-ink transition focus:border-brand focus:ring-3 focus:ring-blue-100 focus:outline-hidden;
   }
   .surface {
-    @apply rounded-2xl border border-line bg-white shadow-[0_3px_12px_#22346206];
+    @apply rounded-2xl border border-line bg-paper shadow-[0_3px_12px_#22346206];
   }
   .hero {
     background:
@@ -109,9 +111,11 @@
 
 /* Only the storefront uses the visitor's color scheme. */
 @media (prefers-color-scheme: dark) {
-  body:has(#directory) {
+  body:has(#directory, #app-detail) {
     color-scheme: dark;
     --color-ink: #f1f5ff;
+    --color-paper: #121a29;
+    --color-advice: #fcd68e;
     --color-brand: #a3beff;
     --color-muted: #b6c2d4;
     --color-line: #2c384c;
@@ -119,10 +123,10 @@
     --color-wash: #24365b;
     background-color: #121a29;
   }
-  body:has(#directory) ::placeholder {
+  body:has(#directory, #app-detail) ::placeholder {
     color: var(--color-muted);
   }
-  body:has(#directory) :focus-visible {
+  body:has(#directory, #app-detail) :focus-visible {
     outline-color: var(--color-brand);
   }
 }
