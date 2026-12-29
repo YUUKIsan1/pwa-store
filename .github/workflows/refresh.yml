@@ -27,6 +27,7 @@ jobs:
           node-version: 24
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: 掲載先を診断して差分を記録
+        id: diagnosis
         run: |
           npm run --silent refresh | tee "$RUNNER_TEMP/refresh.md" >> "$GITHUB_STEP_SUMMARY"
         shell: bash
@@ -35,3 +36,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/publish-refresh.sh "$RUNNER_TEMP/refresh.md" | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash
+      # 部分失敗でも、他の掲載先の有効な更新は先にPRにする。
+      - name: 更新PRの有無にかかわらず未確認の掲載先を知らせる
+        if: steps.diagnosis.outputs.needs_review == 'true'
+        run: |
+          echo "::error::再確認が必要な掲載先があります。実行サマリーの対象と理由を確認してください。"
+          exit 1
