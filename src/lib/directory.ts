@@ -1,5 +1,6 @@
 import checks from "@/data/checks.json";
 import { apps, type App } from "@/data/apps";
+import { verifiedUsage } from "@/data/usage";
 import { reportFromRecord, sameApp } from "./score";
 
 export function lastCheck(app: App) {
@@ -24,6 +25,8 @@ export type DirectoryFilters = {
   term?: string;
   rank?: "all" | "A";
   order?: "recommended" | "score";
+  noLogin?: boolean;
+  free?: boolean;
   saved?: ReadonlySet<string>;
 };
 
@@ -31,35 +34,54 @@ function normalize(value: string) {
   return value.normalize("NFKC").toLowerCase();
 }
 
+// 利用条件は本文の部分一致から切り離し、絞り込みと同じ確認記録を使う。
+function parseQuery(term: string) {
+  const normalized = normalize(term);
+  const withoutLogin = normalized.replace(
+    /(?:ログイン|(?:会員)?登録|アカウント(?:登録|作成)?)\s*(?:不要|なし)[での]?/g, " ",
+  );
+  const text = withoutLogin.replace(/(?:基本(?:機能[がは]?)?)?無料[での]?/g, " ");
+  return {
+    words: text.split(/\s+/).filter(Boolean),
+    noLogin: withoutLogin !== normalized,
+    free: text !== withoutLogin,
+  };
+}
+
+const searchIndex = apps.map((app) => ({
+  app,
+  text: normalize([
+    app.name,
+    app.tagline,
+    app.description,
+    app.category,
+    app.url,
+    app.gettingStarted,
+    ...app.tags.map((tag) => `#${tag}`),
+    ...app.keywords,
+  ].join(" ")),
+}));
+
 export function filterApps({
   category = "すべて",
   term = "",
   rank = "all",
   order = "recommended",
+  noLogin,
+  free,
   saved,
 }: DirectoryFilters = {}) {
-  const words = normalize(term).trim().split(/\s+/).filter(Boolean);
-  const results = apps
-    .filter((app) => {
+  const query = parseQuery(term);
+  const results = searchIndex
+    .filter(({ app, text }) => {
       if (saved && !saved.has(app.slug)) return false;
       if (category !== "すべて" && category !== app.category) return false;
-      if (!words.length) return true;
-      const tags = app.tags.map((tag) => `#${tag}`);
-      const text = normalize(
-        [
-          app.name,
-          app.tagline,
-          app.description,
-          app.category,
-          app.url,
-          app.gettingStarted,
-          ...tags,
-          ...("keywords" in app ? app.keywords : []),
-        ].join(" "),
-      );
-      return words.every((word) => text.includes(word));
+      const usage = verifiedUsage[app.slug];
+      if ((noLogin || query.noLogin) && !usage?.noLogin) return false;
+      if ((free || query.free) && !usage?.free) return false;
+      return query.words.every((word) => text.includes(word));
     })
-    .map((app) => {
+    .map(({ app }) => {
       const { score, rank, checkedAt } = lastCheck(app);
       return { ...app, score, rank, checkedAt };
     })

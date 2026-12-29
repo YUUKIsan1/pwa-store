@@ -1,8 +1,10 @@
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowUpRight, Flag } from "lucide-react";
+import { ArrowUpRight, Flag } from "lucide-react";
 import { apps } from "@/data/apps";
+import { usageLabels, verifiedUsage } from "@/data/usage";
+import { DirectoryBackLink } from "@/components/directory-history";
 import { lastCheck } from "@/lib/directory";
 import { Guide } from "@/components/guide";
 import { Result, shareUrls } from "@/components/result";
@@ -26,13 +28,11 @@ export async function generateMetadata(props: Props) {
 
 export default async function AppDetails(props: Props) {
   const app = await lookup(props);
+  const usage = verifiedUsage[app.slug];
   return (
     <div className="wrap pt-4 pb-14 md:pt-8">
       <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm font-semibold">
-        <Link href="/#directory" className="inline-flex min-h-11 items-center gap-2 text-brand">
-          <ArrowLeft size={17} />
-          アプリ一覧に戻る
-        </Link>
+        <DirectoryBackLink slug={app.slug} />
         <Link
           href={{ pathname: "/report", query: { slug: app.slug } }}
           className="inline-flex min-h-11 items-center gap-1.5 text-muted hover:text-brand"
@@ -41,7 +41,7 @@ export default async function AppDetails(props: Props) {
           問題を報告する
         </Link>
       </div>
-      <div className="mt-4 mb-6 flex flex-wrap items-center gap-4 rounded-2xl bg-blue-50 p-5 md:flex-nowrap md:gap-6 md:p-8">
+      <div className="mt-4 mb-6 flex flex-wrap items-center gap-4 rounded-2xl bg-blue-50 p-5 md:gap-x-6 md:p-8">
         <Image
           src={`/apps/${app.slug}.png`}
           width={92}
@@ -60,6 +60,11 @@ export default async function AppDetails(props: Props) {
           アプリを開く
           <ArrowUpRight size={19} />
         </a>
+        {usage && (
+          <p className="w-full text-xs leading-5 text-muted">
+            {usage.scope}は{usageLabels(app.slug)}（{usage.checkedOn} 確認）
+          </p>
+        )}
       </div>
       <div className="grid items-start gap-6 lg:grid-cols-[1.45fr_1fr] lg:grid-rows-[auto_1fr]">
         <div className="lg:col-start-2 lg:row-start-1">

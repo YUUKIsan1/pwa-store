@@ -2,18 +2,21 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, Bookmark, ShieldCheck } from "lucide-react";
 import { checkedDate, type filterApps } from "@/lib/directory";
+import { usageLabels, verifiedUsage } from "@/data/usage";
 
 type CardProps = {
   app: ReturnType<typeof filterApps>[number];
   variant: "cover" | "pick" | "listing";
   saved: boolean;
   onSave: (keyboard: boolean) => void;
+  onDetails?: () => void;
 };
 
-export function AppCard({ app, variant, saved, onSave }: CardProps) {
+export function AppCard({ app, variant, saved, onSave, onDetails }: CardProps) {
   const cover = variant === "cover";
   const listing = variant === "listing";
   const site = new URL(app.url).hostname;
+  const usage = verifiedUsage[app.slug];
   return (
     <article
       className={`group relative min-w-0 ${cover ? "overflow-hidden rounded-[20px] bg-mist" : ""} ${listing ? "rounded-2xl border border-line px-3 py-3 transition hover:border-brand/50 sm:px-4" : ""}`}
@@ -47,6 +50,7 @@ export function AppCard({ app, variant, saved, onSave }: CardProps) {
           <h3 className="text-base leading-snug font-bold tracking-tight max-[360px]:text-sm sm:text-lg">
             <Link
               href={`/apps/${app.slug}`}
+              onNavigate={onDetails}
               prefetch={false}
               aria-label={`${app.name}の詳細`}
               className="wrap-anywhere after:absolute after:inset-0 hover:text-brand"
@@ -80,6 +84,12 @@ export function AppCard({ app, variant, saved, onSave }: CardProps) {
           </span>
         </a>
       </div>
+      {listing && usage && (
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-5 text-muted">
+          <span className="rounded-md bg-wash px-2 py-0.5 font-semibold text-brand">{usageLabels(app.slug)}</span>
+          <span>{usage.scope}</span>
+        </p>
+      )}
       {listing && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-1 border-t border-line pt-2 text-xs text-muted">
           <span className="wrap-anywhere">{site}</span>

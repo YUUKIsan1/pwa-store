@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { apps, categories, featuredSlug } from "../src/data/apps";
+import { verifiedUsage } from "../src/data/usage";
 import checks from "../src/data/checks.json";
 import { filterApps, lastCheck } from "../src/lib/directory";
 import { rules } from "../src/lib/score";
@@ -86,6 +87,54 @@ test("search normalizes width, whitespace and case across tags, names, descripti
   assert.deepEqual(filterApps({ term: "ReNote", category: "デザイン" }), []);
   assert.deepEqual(filterApps({ term: "ReNote", saved: new Set(["squoosh"]) }), []);
   assert.equal(search("  ").length, apps.length);
+});
+
+test("queries find apps by purpose, alternative names and combinations of terms", () => {
+  const search = (term: string) => filterApps({ term }).map((app) => app.slug);
+  assert.deepEqual(search("お絵描き"), ["excalidraw", "tldraw"]);
+  assert.deepEqual(search("お絵かき"), search("お絵描き"));
+  assert.deepEqual(search("ホワイトボード"), ["excalidraw", "tldraw"]);
+  assert.deepEqual(search("＃ホワイトボード　お絵描き　付箋"), ["tldraw"]);
+  assert.deepEqual(search("画像を圧縮"), ["squoosh"]);
+  assert.deepEqual(search("スクイッシュ"), ["squoosh"]);
+  assert.deepEqual(search("メモを取りたい"), ["renote"]);
+  assert.deepEqual(search("タイピング　練習したい"), ["monkeytype"]);
+  assert.deepEqual(search("グラフを描きたい"), ["geogebra"]);
+});
+
+test("usage labels have dated evidence, and unverified fields never pass a usage filter", () => {
+  for (const app of apps) {
+    const usage = verifiedUsage[app.slug];
+    if (usage) {
+      assert.ok(usage.noLogin || usage.free);
+      assert.ok(usage.scope.trim());
+      assert.equal(new URL(usage.source).protocol, "https:");
+      assert.match(usage.checkedOn, /^\d{4}-\d{2}-\d{2}$/);
+    }
+    for (const [key, label] of [["noLogin", "ログイン不要"], ["free", "無料"]] as const) {
+      const found = filterApps({ term: label }).some((result) => result.slug === app.slug);
+      assert.equal(found, usage?.[key] === true, app.name + " " + label);
+    }
+  }
+});
+
+test("usage terms require affirmative checks and intersect with regular filters", () => {
+  const search = (term: string) => filterApps({ term }).map((app) => app.slug);
+  assert.deepEqual(search("写真を軽くしたい　ログイン不要"), ["squoosh"]);
+  assert.deepEqual(search("無料でお絵描き"), ["excalidraw"]);
+  assert.deepEqual(search("ログインなしで無料でお絵かきしたい"), ["excalidraw"]);
+  assert.deepEqual(search("ログイン不要のホワイトボード"), ["excalidraw"]);
+  assert.deepEqual(search("登録不要　＃ＰＳＤ"), ["photopea"]);
+  assert.deepEqual(search("ログイン 不要 フローチャート"), ["drawio"]);
+  assert.deepEqual(search("ReNote ログイン不要"), []);
+  assert.deepEqual(search("ReNote 無料"), []);
+  assert.deepEqual(search("無料"), filterApps({ free: true }).map((app) => app.slug));
+  assert.deepEqual(search("ログイン不要"), filterApps({ noLogin: true }).map((app) => app.slug));
+  assert.deepEqual(
+    filterApps({ category: "デザイン", noLogin: true, free: true, saved: new Set(["drawio", "tldraw", "squoosh"]) })
+      .map((app) => app.slug),
+    ["drawio"],
+  );
 });
 
 test("bookmarks ignore malformed data, unknown slugs and duplicates", () => {
