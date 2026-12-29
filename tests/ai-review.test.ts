@@ -117,6 +117,54 @@ test("negated features are not treated as positive claims or proof of absence", 
   assert.match(mismatch.紹介文[0].根拠, /HTTPSでページを取得/);
 });
 
+test("contracted, emphatic and experiential negatives keep their polarity", () => {
+  for (const [topic, description] of [
+    ["https", "HTTPSを使っていません。"],
+    ["https", "HTTPSを使ってません。"],
+    ["https", "HTTPSには対応してはいません。"],
+    ["manifest", "Web App Manifestは導入していません。"],
+    ["manifest", "Web App Manifestは導入してません。"],
+    ["worker", "Service Workerを登録したことがありません。"],
+    ["https", "HTTPSには対応してない。"],
+    ["https", "HTTPSを使用したことはありません。"],
+    ["https", "HTTPSを使うことはありません。"],
+    ["https", "HTTPSを使った事は一度も無い。"],
+    ["https", "HTTPSで通信することができません。"],
+    ["worker", "Service Workerを登録したことがない。"],
+  ] as const) {
+    const report = findings({ ...sample, description }, [{ topic, sentence: 1 }]);
+    const detected = topic === "https";
+    assert.equal(report.紹介文[0].所見, detected ? "要確認" : "不明", description);
+    assert.match(report.紹介文[0].根拠, detected ? /否定表現/ : /未検出/, description);
+    assert.deepEqual(report.flags, detected ? ["description"] : [], description);
+  }
+});
+
+test("a shared inflection prefix does not turn a wish, request or incomplete verb into a claim", () => {
+  for (const description of [
+    "HTTPSに対応したいです。", "HTTPSを使用してください。", "HTTPSを使ってみたいです。",
+    "HTTPSを使って。", "HTTPSに対応し。", "HTTPSを使っ。", "HTTPSで通信できるかどうか不明です。",
+  ]) {
+    const report = findings({ ...sample, description }, [{ topic: "https", sentence: 1 }]);
+    assert.equal(report.紹介文[0].所見, "不明", description);
+    assert.deepEqual(report.flags, [], description);
+  }
+});
+
+test("complete affirmative forms still match their own feature", () => {
+  for (const description of [
+    "HTTPSを使っています。", "HTTPSを使ってます。", "HTTPSには対応しています。",
+    "HTTPSには対応しております。", "HTTPSで通信します。", "HTTPSで通信するメモ帳です。",
+  ]) {
+    const report = findings({ ...sample, description }, [{ topic: "https", sentence: 1 }]);
+    assert.equal(report.紹介文[0].所見, "関連する根拠あり", description);
+    assert.deepEqual(report.flags, [], description);
+  }
+  const report = findings({ ...sample, description: "Service Workerを登録しました。" }, [{ topic: "worker", sentence: 1 }]);
+  assert.equal(report.紹介文[0].所見, "要確認");
+  assert.deepEqual(report.flags, ["description"]);
+});
+
 test("each topic uses its own clause while uncertain or conflicting scopes remain unknown", () => {
   for (const description of [
     "ログイン不要で、Web App Manifest を導入済みです。",

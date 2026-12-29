@@ -67,11 +67,21 @@ const nextFeature = new RegExp(featureNames, "iu");
 const joinedFeature = new RegExp("^(?:と|や|・|/|&|および|及び)\\s*(?:" + featureNames + ")", "iu");
 const action = /^(?:通信に[はも]?対応|対応|導入|実装|設定|使用|利用|採用|通信|暗号化|公開|登録|配信|提供|有効|設置|記載|掲載|使[いうえっわ]|あり|備え|含[むみま]|可能|設け)/u;
 const absence = /^(?:非対応|未(?:対応|設定|導入|実装|使用|提供|登録|公開)|不使用|無効|ありません|ない|なし|無し)/u;
-const negation = /^[はもを]?(?:し|され|でき|では|じゃ|が|することは)?(?:てい|ており|ておら|てはおり|ては)?(?:ありません|ません|ない|なくな|せず|ず)/u;
+const negation = /^[はもを]?(?:し|され|でき|では?|じゃ|が)?(?:て[はも]?(?:い|おり|おら)?)?(?:ありません|ません|[な無]い|なかった|なくな|せず|ず)/u;
+const negativeExperience = /^(?:した|された|できた|た|する|る)?(?:こと|事)[がはも](?:一度も)?(?:でき)?(?:ありません|ません|[な無]い|なかった)/u;
 const uncertain = /予定|未定|未確認|不明|検討|わけ(?:では|じゃ)|ないこと[はも]|なくても|とは限ら|とは言え|かどうか|かもしれ|場合|について|\?/u;
 
+// Match a complete ending. A single し or て can also begin a denial, wish or request.
+// A finished predicate may modify a following noun, e.g. "通信するメモ帳".
+const affirmative = [
+  /^(?:済み?|中)(?:です|でした)?$/u,
+  /^(?:済み?|中)?(?:で|の)(?=$|[\p{Script=Han}\p{Script=Katakana}A-Za-z])/u,
+  /^(?:です|でした|(?:し|され|でき)?(?:ます|ました|て(?:い?ます|いました|おります)))$/u,
+  /^(?:する|される|できる|る|(?:し|され|でき)?(?:た|ている|ていて))(?=$|[\p{Script=Han}\p{Script=Katakana}A-Za-z])/u,
+];
+
 function claimDirection(source: string, anchor: RegExp) {
-  const clauses = source.split(/[、,;。!]|(?<=ですが|ますが|ませんが|だが|けれども|不要で|なしで)|(?=(?:ログイン|登録)不要)/u)
+  const clauses = source.split(/[、,;。!]|(?<=です|ます|ません|だ)が|けれども|(?<=不要で|なしで)|(?=(?:ログイン|登録)不要)/u)
     .map((clause) => clause.trim()).filter((clause) => anchor.test(clause));
   if (clauses.length !== 1) return "unknown";
   const [clause] = clauses;
@@ -80,7 +90,7 @@ function claimDirection(source: string, anchor: RegExp) {
   let tail = clause.slice(match.index + match[0].length).trimStart();
   if (anchor.test(tail)) return "unknown";
   while (joinedFeature.test(tail)) tail = tail.replace(joinedFeature, "").trimStart();
-  const predicate = tail.split(nextFeature, 1)[0].replace(/^(?:での|に|で|を|が|の)?[はも]?\s*/u, "");
+  const predicate = tail.split(nextFeature, 1)[0].trimEnd().replace(/^(?:での|に|で|を|が|の)?[はも]?\s*/u, "");
   if (uncertain.test(predicate)) return "unknown";
 
   // Read only the immediate action and its inflection. A later subject can have its own
@@ -91,9 +101,9 @@ function claimDirection(source: string, anchor: RegExp) {
   if (!verb) return "unknown";
   const ending = predicate.slice(verb[0].length);
   if (/^(?:する|の|が|は)?必要/u.test(ending)) return "unknown";
-  if (negation.test(ending)) return "negative";
-  if (/^(?:$|済|中|で|の|し|する|され|ます|ました|て|た|る)/u.test(ending)) return "positive";
-  return "unknown";
+  if (negation.test(ending) || negativeExperience.test(ending)) return "negative";
+  if (!ending) return /^(?:使[いえっわ]|備え|含[みま]|設け)$/u.test(verb[0]) ? "unknown" : "positive";
+  return affirmative.some((form) => form.test(ending)) ? "positive" : "unknown";
 }
 
 export function findings(app: Evidence, claims: Claim[]) {
