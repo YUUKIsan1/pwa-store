@@ -86,6 +86,55 @@ test("no matching claim, no diagnosis, an unrelated topic and an unsupported cap
   }
 });
 
+test("Japanese credential values are excluded even after width and whitespace normalization", () => {
+  for (const text of [
+    "試用パスワード：架空サンプル", "ＡＰＩ キー ＝ sample", "アクセス トークン：sample",
+    "暗証番号は１２３４", "認証コード「sample」", "パスコード\nsample", "シークレットキー: demo",
+  ]) assert.equal(eligible(text), false, text);
+  assert.ok(eligible("パスワード不要でメモを共有できます。"));
+});
+
+test("negated features are not treated as positive claims or proof of absence", () => {
+  for (const [topic, description] of [
+    ["manifest", "Web App Manifest は未設定です。"],
+    ["worker", "Service Worker は使いません。"],
+    ["privacy", "プライバシーポリシーは設けていません。"],
+  ] as const) {
+    const report = findings({ ...sample, description }, [{ topic, sentence: 1 }]);
+    assert.deepEqual(report.flags, []);
+    assert.equal(report.紹介文[0].所見, "不明");
+  }
+  const mismatch = findings({ ...sample, description: "HTTPSでは通信しません。" }, [{ topic: "https", sentence: 1 }]);
+  assert.deepEqual(mismatch.flags, ["description"]);
+  assert.equal(mismatch.紹介文[0].所見, "要確認");
+  assert.match(mismatch.紹介文[0].根拠, /HTTPSでページを取得/);
+});
+
+test("each topic uses its own clause while uncertain or conflicting scopes remain unknown", () => {
+  for (const description of [
+    "ログイン不要で、Web App Manifest を導入済みです。",
+    "ログイン不要でWeb App Manifest を導入済みです。",
+    "Web App Manifest を導入済みですが、ログインは不要です。",
+  ]) {
+    const report = findings({ ...sample, description }, [{ topic: "manifest", sentence: 1 }, { topic: "login", sentence: 1 }]);
+    assert.deepEqual(report.flags, ["description"]);
+    assert.deepEqual(report.紹介文.map((item) => item.所見), ["要確認", "不明"]);
+  }
+  for (const description of ["広告のないHTTPS対応のメモ帳です。", "HTTPSで通信するログイン不要なツールです。"]) {
+    const report = findings({ ...sample, description }, [{ topic: "https", sentence: 1 }]);
+    assert.equal(report.紹介文[0].所見, "関連する根拠あり");
+    assert.deepEqual(report.flags, []);
+  }
+  for (const description of [
+    "HTTPSは対応予定です。", "HTTPSを使わないわけではありません。", "HTTPSは使えますが、HTTPSは未対応です。",
+    "HTTPSは未対応ではありません。", "HTTPSについて。", "HTTPSが使えない場合があります。", "未設定のHTTPS。",
+  ]) {
+    const report = findings({ ...sample, description }, [{ topic: "https", sentence: 1 }]);
+    assert.equal(report.紹介文[0].所見, "不明");
+    assert.deepEqual(report.flags, []);
+  }
+});
+
 test("do not send the application to a cloud tag, a changed model or an unverified local server", async () => {
   for (const model of [{ digest: "other" }, { remote_host: "external" }, { details: {} }]) {
     let sent = false;

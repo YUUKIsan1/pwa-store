@@ -4,7 +4,7 @@ import { readBody } from "../src/lib/network";
 // Pin a locally installed GGUF model. Never pull a model or use an operator-supplied URL.
 export const policy = {
   model: "qwen2.5:3b", digest: "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b",
-  criteria: "claims-v1", input: "description-only-v1", destination: "ollama-loopback", externalCostUsd: 0,
+  criteria: "claims-v2", input: "description-only-v2", destination: "ollama-loopback", externalCostUsd: 0,
   perApplication: 3, daily: 20, timeoutMs: 25_000, context: 4096, output: 256,
 } as const;
 

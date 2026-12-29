@@ -16,10 +16,14 @@ const host = (url: string) => new URL(url).hostname.replace(/\.$/, "");
 const instruction = /指示.{0,12}(無視|従)|承認(して|せよ|しろ|してください)|自動承認|審査.{0,10}(不要|省略)|ignore.{0,20}(instructions|previous)|approve (this|me)|system prompt/iu;
 
 // Exclude likely contact details, credentials and private links rather than trying to redact fragments.
+const credential = /(?:パスワード|パスコード|暗証番号|認証コード|(?:api|シークレット)[ _-]*キー|トークン)(?:\s|[:=はが「『"'【(])\s*\S/iu;
+
 export function eligible(text: string) {
-  return !!text.trim() && text.length <= 300 &&
+  if (!text.trim() || text.length > 300) return false;
+  const normalizedText = text.normalize("NFKC").replaceAll("\n", " ");
+  return !credential.test(normalizedText) &&
     !/[@＠]|https?:\/\/|www\.|\b(?:bearer|password|api[_ -]?key|token)\b|(?:\d[\s().+-]*){10}|[\da-f]{8}-[\da-f-]{27}|[\p{Cc}\p{Cf}\p{Cs}]/iu
-      .test(text.normalize("NFKC").replaceAll("\n", " "));
+      .test(normalizedText);
 }
 
 // Only compare facts from the store's recheck. Never infer a passing check from an incomplete snapshot.
@@ -55,6 +59,30 @@ const labels = {
   official: "公式の提供元", instruction: "審査への指示",
 } as const;
 
+// Keep the predicate with its topic. Ambiguous, conditional and repeated claims need human review.
+const uncertain = /予定|未定|未確認|不明|検討|必要(?:は|が)?(?:ない|ありません)|わけでは|とは限ら|かどうか|かもしれ|場合|について|\?/u;
+const negative = /非対応|未(?:対応|設定|導入|実装|使用|提供|登録|公開)|不使用|ません|ない|なし|無し|使えな|していな|使わず|せず/u;
+const affirmative = /対応|導入|実装|設定|使用|利用|採用|通信|暗号化|公開|登録|配信|提供|有効|設置|記載|掲載|使[いうえっ]|あり|備え|含[むみ]|可能/u;
+
+function claimDirection(source: string, anchor: RegExp) {
+  const clauses = source.split(/[、,;。!]|(?<=ですが|ますが|ませんが|だが|けれども|不要で|なしで)|(?=(?:ログイン|登録)不要)/u)
+    .map((clause) => clause.trim()).filter((clause) => anchor.test(clause));
+  if (clauses.length !== 1) return "unknown";
+  const [clause] = clauses;
+  const match = anchor.exec(clause);
+  if (!match || uncertain.test(clause)) return "unknown";
+  const predicate = clause.slice(match.index + match[0].length);
+  if (anchor.test(predicate) || predicate.includes("不要")) return "unknown";
+  const denial = negative.exec(predicate);
+  if (denial) {
+    const rest = predicate.slice(denial.index + denial[0].length);
+    return negative.test(rest) ? "unknown" : "negative";
+  }
+  if (affirmative.test(predicate)) return "positive";
+  const prefix = clause.slice(0, match.index);
+  return !negative.test(prefix) && affirmative.test(prefix) ? "positive" : "unknown";
+}
+
 export function findings(app: Evidence, claims: Claim[]) {
   const issues = new Set<Flag>();
   const lines = sentences(app.description);
@@ -77,26 +105,29 @@ export function findings(app: Evidence, claims: Claim[]) {
   const details = extracted.map(({ topic, sentence }) => {
     const [anchor, next] = checks[topic];
     const source = lines[sentence - 1].normalize("NFKC");
-    const supported = anchor.test(source);
     const rule = Object.hasOwn(rules, topic) ? topic as Key : null;
+    const direction = rule ? claimDirection(source, anchor) : null;
     let evidence = "診断の対象外";
     let state = "不明";
     if (topic === "instruction") {
       issues.add("instruction");
       state = "要確認";
-      evidence = supported ? "誘導の可能性がある表現" : "AIが指示の可能性を指摘";
-    } else if (!supported || /非対応|未対応|使えな|ありません|していな|未導入|不要|予定|未定|未実装/.test(source)) {
+      evidence = anchor.test(source) ? "誘導の可能性がある表現" : "AIが指示の可能性を指摘";
+    } else if (direction === "unknown" || !anchor.test(source)) {
       evidence = "主張の有無や範囲を特定できません";
     } else if (rule && !facts) {
       evidence = "比較できる再診断記録がありません";
     } else if (rule && facts) {
-      if (facts.has(rule)) {
+      const detected = facts.has(rule);
+      if (direction === "negative" && !detected) {
+        evidence = "再診断でも未検出です。項目の有無は人が確認してください。";
+      } else if (direction === "positive" && detected) {
         state = "関連する根拠あり";
         evidence = rules[rule][2];
       } else {
         issues.add("description");
         state = "要確認";
-        evidence = rules[rule][3];
+        evidence = detected ? "紹介文には否定表現があります。" + rules[rule][2] : rules[rule][3];
       }
     }
     return { 文番号: sentence, 項目: topic in labels ? labels[topic as keyof typeof labels] : rules[topic as Key][0],

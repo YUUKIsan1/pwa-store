@@ -75,7 +75,7 @@ export async function reviewTrial(t: TestContext, owner: postgres.Sql, web: post
     assert.equal(metrics.external_usd, 0);
     assert.equal(metrics.tokens, 260);
     const history = await aiCommand(reviewer, ["ai-history", id]);
-    assert.match(JSON.stringify(history), /claims-v1/);
+    assert.ok(JSON.stringify(history).includes(policy.criteria));
   });
 
   await t.test("daily and per-application caps prevent inference; malformed responses fall back without logging", async () => {
@@ -90,13 +90,63 @@ export async function reviewTrial(t: TestContext, owner: postgres.Sql, web: post
     assert.equal(calls, 2);
   });
 
-  const seed = async (n: number) => {
+  const seed = async (n: number, text = description) => {
     const [entry] = await owner`
       insert into intake.applications (receipt_hash,payload_hash,kind,url,url_key,name,category,description,status)
       values (${"ai-" + n},'hash','recommend','https://demo.test/',${"demo.test/" + n},
-        'Notes','画像編集',${description},'received') returning id`;
+        'Notes','画像編集',${text},'received') returning id`;
     return entry.id;
   };
+  await t.test("Japanese credentials stop before inference, reservation and daily billing", async () => {
+    const budget = () => owner`select used from intake.budgets where bucket='ai-review'`;
+    const before = await budget();
+    let inferred = 0;
+    for (const [index, label] of ["試用パスワード", "APIキー", "アクセストークン"].entries()) {
+      const item = await seed(10 + index, label + "：SAMPLE-ONLY");
+      const result = await assist(reviewer, item, 1, undefined, policy.model, async () => {
+        inferred++;
+        return answer;
+      });
+      assert.match(JSON.stringify(result), /手動審査/);
+      assert.doesNotMatch(JSON.stringify(result), /SAMPLE-ONLY/);
+      assert.equal((await reviewer`select attempt from intake.ai_reviews where application_id=${item}`).length, 0);
+    }
+    assert.equal(inferred, 0);
+    assert.deepEqual(await budget(), before);
+  });
+
+  await t.test("cached results identify old model and criteria without spending another attempt", async () => {
+    const item = await seed(20);
+    let inferred = 0;
+    const run = (retry?: number) => assist(reviewer, item, 1, retry, policy.model, async () => {
+      inferred++;
+      return answer;
+    });
+    const first = JSON.stringify(await run());
+    assert.ok(first.includes(policy.model) && first.includes(policy.criteria));
+    assert.doesNotMatch(first, /ai-retry/);
+    for (const previous of [{ criteria: "claims-v1" }, { model: "older-model" }, { digest: "older-digest" }, { input: "older-input" }]) {
+      await owner`update intake.ai_reviews set policy=${owner.json({ ...policy, ...previous })} where application_id=${item}`;
+      const replay = JSON.stringify(await run());
+      assert.ok(replay.includes(Object.values(previous)[0]));
+      assert.match(replay, /ai-retry ID 1 1/);
+      assert.match(replay, /参考所見/);
+    }
+    assert.equal(inferred, 1);
+    const current = JSON.stringify(await run(1));
+    assert.equal(inferred, 2);
+    assert.ok(current.includes(policy.criteria));
+    assert.doesNotMatch(current, /ai-retry/);
+    assert.equal((await reviewer`select attempt from intake.ai_reviews where application_id=${item}`).length, 2);
+    await run(2);
+    await owner`update intake.ai_reviews set policy=${owner.json({ ...policy, criteria: "claims-v1" })}
+      where application_id=${item} and attempt=3`;
+    const limited = JSON.stringify(await run());
+    assert.match(limited, /実行上限/);
+    assert.doesNotMatch(limited, /ai-retry/);
+    assert.equal(inferred, 3);
+  });
+
   await t.test("a timeout keeps manual review available and stores no model findings", async (test) => {
     const item = await seed(1);
     const mock = test.mock.method(AbortSignal, "timeout", () => AbortSignal.abort());
