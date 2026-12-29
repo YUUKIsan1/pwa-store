@@ -12,7 +12,7 @@ export function useIntake() {
   const [sending, setSending] = useState(false);
   const busy = useRef(false);
 
-  async function send(code: string, application?: Application) {
+  async function send(code: string, application?: Application): Promise<"success" | "conflict" | undefined> {
     if (busy.current) return;
     busy.current = true;
     setSending(true);
@@ -32,11 +32,11 @@ export function useIntake() {
           kind: unknown ? "unknown" : temporary ? "temporary" : "rejected",
           message: data?.error || "受付状況を確認できませんでした。",
         });
-        return;
+        return response.status === 409 ? "conflict" : undefined;
       }
       if (!data || !Object.hasOwn(stateLabels, data.status)) throw new Error();
       setResult(data);
-      return true;
+      return "success";
     } catch {
       setFailure({
         kind: "unknown",

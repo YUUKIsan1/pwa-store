@@ -169,6 +169,49 @@ test("editing an uncertain submission keeps its receipt through rechecking and a
   await expect(receipt).toHaveCount(0);
 });
 
+for (const keepEarlier of [false, true]) {
+  test(`a 409 on an identical retry discards only the rejected code (earlier code: ${keepEarlier})`, async ({ page }) => {
+    await interceptChecks(page);
+    const codes: string[] = [];
+    await page.route("**/api/submissions", (route) => {
+      const { code } = route.request().postDataJSON();
+      const retry = codes.includes(code);
+      codes.push(code);
+      if (!retry) return route.abort();
+      return route.fulfill({ status: 409, json: { accepted: false, error: "同じURLの申請があります。" } });
+    });
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    await page.goto("/submit");
+    await page.getByLabel("アプリのURL").fill(url);
+    await fillDetails(page);
+    await button("申請を送信する").click();
+    await expect(page.getByText(/通信が途切れました/)).toBeVisible();
+    if (keepEarlier) {
+      await button("入力内容を修正").click();
+      await page.getByLabel("連絡先メール").fill("changed@example.test");
+      await button("安全性をチェックする").click();
+      await button("申請を送信する").click();
+      await expect(page.getByText(/通信が途切れました/)).toBeVisible();
+      expect(codes[1]).not.toBe(codes[0]);
+    }
+    const rejected = codes.at(-1)!;
+    await button("入力内容を修正").click();
+    await button("安全性をチェックする").click();
+    await button("同じ内容で再試行").click();
+    await expect(page.getByText("同じURLの申請があります。")).toBeVisible();
+    expect(codes.at(-1)).toBe(rejected);
+    await expect(page.getByText(rejected, { exact: true })).toHaveCount(0);
+    if (keepEarlier) await expect(page.getByText(codes[0], { exact: true })).toBeVisible();
+    await button("受付状況を確認").click();
+    await expect(page.getByLabel("受付コード")).toHaveValue(keepEarlier ? codes[0] : "");
+    await button("掲載を申請").click();
+    await button("入力内容を修正").click();
+    await button("安全性をチェックする").click();
+    await expect(button("申請を送信する")).toBeVisible();
+    await expect(page.getByText(rejected, { exact: true })).toHaveCount(0);
+  });
+}
+
 test("changed details get a new code without losing the first code on conflict", async ({ page }) => {
   await interceptChecks(page);
   const codes: string[] = [];

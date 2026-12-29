@@ -62,6 +62,24 @@ export function SubmitForm({ paused }: { paused: boolean }) {
     setDraft({ ...fields, ...patch });
   }
 
+  async function submit() {
+    const token = code || retryCode || crypto.randomUUID();
+    setCode(token);
+    const outcome = await send(token, fields);
+    if (outcome === "success") showStep();
+    if (outcome === "conflict") {
+      setCode("");
+      // Only an exact retry can resolve an earlier lost response for this code.
+      if (token === retryCode) {
+        setUnconfirmed(previous => {
+          const next = new Map(previous);
+          next.delete(JSON.stringify(fields));
+          return next;
+        });
+      }
+    }
+  }
+
   function bind(key: keyof Application) {
     return {
       value: fields[key],
@@ -139,12 +157,7 @@ export function SubmitForm({ paused }: { paused: boolean }) {
               <ArrowLeft size={16} aria-hidden /> 入力内容を修正
             </button>
             {failure?.kind !== "rejected" && (
-              <button type="button" className="primary min-w-44 flex-1" disabled={sending || paused}
-                onClick={async () => {
-                  const token = code || retryCode || crypto.randomUUID();
-                  setCode(token);
-                  if (await send(token, fields)) showStep();
-                }}>
+              <button type="button" className="primary min-w-44 flex-1" disabled={sending || paused} onClick={submit}>
                 {paused ? "受付準備中" : sending ? "送信中…" : failure || retryCode ? "同じ内容で再試行" : "申請を送信する"}
                 <ArrowRight size={18} aria-hidden />
               </button>
