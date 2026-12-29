@@ -12,16 +12,26 @@ export type DirectoryView = Required<Omit<DirectoryFilters, "saved">> & {
   filtersOpen: boolean;
 };
 
-// 同じタブの Link.onNavigate でのみ記録する。検索語は一覧の履歴に留める。
 let pendingDetail: App["slug"] | undefined;
 
-export function rememberResults(view: DirectoryView, slug: App["slug"]) {
+function replaceResults(view: DirectoryView) {
   window.history.replaceState({ ...window.history.state, storeResults: view }, "");
+}
+
+// 同じタブで一覧から詳細を開いたときだけ、一覧の履歴に検索条件を追加する。
+export function rememberResults(view: DirectoryView, slug: App["slug"]) {
+  replaceResults(view);
   pendingDetail = slug;
 }
 
 export function currentResults(): DirectoryView | undefined {
   return window.history.state?.storeResults;
+}
+
+// 復元後の変更は同じ履歴に上書きし、詳細へ「進む」経路を残す。
+export function updateResults(changes: Partial<DirectoryView>) {
+  const previous = currentResults();
+  if (previous) replaceResults({ ...previous, ...changes });
 }
 
 export function forgetResults() {
