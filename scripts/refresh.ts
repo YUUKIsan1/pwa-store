@@ -23,7 +23,9 @@ async function diagnose(app: Listing, previous: CheckRecord | undefined, inspect
   const origin = new URL(app.url).origin;
   async function attempt() {
     try {
-      return await inspect(app.url);
+      const record = await inspect(app.url);
+      if (record.inputOrigin !== origin || !sameApp(record)) return "診断先の不一致";
+      return record;
     } catch (error) {
       if (error instanceof CheckError && error.status < 500) return "取得拒否";
       return "到達不能";
@@ -33,7 +35,6 @@ async function diagnose(app: Listing, previous: CheckRecord | undefined, inspect
   let result = await attempt();
   if (result === "到達不能") result = await attempt();
   if (typeof result === "string") return result;
-  if (result.inputOrigin !== origin || !sameApp(result)) return "診断先の不一致";
 
   // アイコンの一部が前回も不合格の場合、取得失敗が増えても点数は変わらない。
   const icons = result.observations?.icons;

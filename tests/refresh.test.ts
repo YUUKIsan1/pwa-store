@@ -88,6 +88,20 @@ test("a partial failure is visible without a score diff and prioritizes destinat
   assert.doesNotMatch(run.summary, /different\.test|private/);
 });
 
+test("a destination mismatch only on downgrade confirmation still gets priority", async () => {
+  for (const confirmation of [{ ...lower, finalOrigin: "https://different.test" }, record(another.url)]) {
+    let attempts = 0;
+    const run = await refresh([app], { example: good }, async () => (++attempts === 1 ? lower : confirmation));
+    assert.equal(attempts, 2);
+    assert.equal(run.failed, 1);
+    assert.equal(run.changed, false);
+    assert.deepEqual(run.records.example, good);
+    assert.equal(reviewOutput(run), "needs_review=true\n");
+    assert.match(run.summary, /Example.*優先確認・診断先の不一致/);
+    assert.doesNotMatch(run.summary, /different\.test|example\.com/);
+  }
+});
+
 test("a total outage retains all records and reports one review flag", async () => {
   const previous = { example: good, another: record(another.url) };
   const run = await refresh([app, another], previous, async () => {
