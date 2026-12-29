@@ -78,9 +78,9 @@ test("PostgreSQL intake, private review and retention", { skip: !database }, asy
     await assert.rejects(reviewer`delete from intake.history`, { code: "42501" });
   });
 
+  const recommendation = randomUUID();
   await t.test("network failure is held and no client score or exception survives", async () => {
-    const retry = randomUUID();
-    const response = await send(retry, input, web, async () => { throw Error("PRIVATE-FAILURE"); });
+    const response = await send(recommendation, input, web, async () => { throw Error("PRIVATE-FAILURE"); });
     assert.deepEqual(await response.json(), { status: "held", reason: "unavailable" });
     const [row] = await reviewer`select id, version, diagnosis from intake.applications where status = 'held'`;
     assert.equal(row.diagnosis, null);
@@ -106,6 +106,35 @@ test("PostgreSQL intake, private review and retention", { skip: !database }, asy
     assert.equal((await decideChange(row.version + 1, proof.value))?.status, "approved");
     assert.deepEqual(await query(token), { status: "approved", reason: null });
     assert.ok((await reviewer`select verified_at from intake.applications where id=${row.id}`)[0].verified_at);
+  });
+
+  await t.test("a matching retry returns the stored decision even after publication", async (t) => {
+    const before = calls;
+    // While publication is pending, a second recommendation must still be rejected.
+    assert.equal((await send(randomUUID(), input)).status, 409);
+    t.mock.property<{ url: string }, "url">(apps[0], "url", input.url);
+    const replay = await send(recommendation, input);
+    assert.equal(replay.status, 200);
+    assert.deepEqual(await replay.json(), { status: "approved", reason: null });
+    assert.equal((await send(recommendation, { ...input, description: "changed" })).status, 409);
+    assert.equal((await send(randomUUID(), input)).status, 409);
+    assert.equal(calls, before);
+  });
+
+  await t.test("a published recommendation allows one pending change with its own proof", async (t) => {
+    t.mock.property<{ url: string }, "url">(apps[0], "url", input.url);
+    const change = { ...input, kind: "change", description: "updated" };
+    const before = calls;
+    const codes = [randomUUID(), randomUUID()];
+    const results = await Promise.all([send(codes[0], change), send(codes[1], change, other)]);
+    assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+    const receipt = await query(codes[results.findIndex((r) => r.ok)]);
+    assert.equal(receipt.status, "held");
+    assert.equal(receipt.reason, "ownership");
+    assert.equal(receipt.proof?.host, "_pwa-store.example.test");
+    assert.equal((await send(codes[results.findIndex((r) => !r.ok)])).status, 404);
+    assert.deepEqual(await query(recommendation), { status: "approved", reason: null });
+    assert.equal(calls, before + 1);
   });
 
   await t.test("per-client and daily limits are atomic and exhausted budgets roll back reservations", async () => {

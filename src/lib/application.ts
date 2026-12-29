@@ -14,8 +14,8 @@ export const stateLabels = {
   checking: "再診断中", received: "受付済み", held: "保留", returned: "差し戻し", approved: "承認済み",
 };
 export const reasons = {
-  unavailable: "再診断できませんでした。公開URLを確認し、時間をおいて再試行してください。",
-  mismatch: "申請先と診断先が一致しません。転送先を確認し、正しいURLで再診断してください。",
+  unavailable: "再診断できませんでした。",
+  mismatch: "申請先と診断先が一致しません。",
   insecure: "HTTPSでの取得を確認できませんでした。",
   ownership: "提供元の所有確認が必要です。下記のDNSレコードを設定してください。",
   manual: "運営が動作や掲載内容を追加で確認しています。",
