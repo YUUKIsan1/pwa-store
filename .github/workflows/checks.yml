@@ -9,6 +9,17 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: pwa_test
+          POSTGRES_PASSWORD: ci-local-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pwa_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@v6
         with:
@@ -19,7 +30,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      - run: npm test
+      - name: Test private intake with a disposable database
+        env:
+          SUBMISSIONS_TEST_URL: postgresql://postgres:ci-local-only@127.0.0.1:5432/pwa_test
+        run: |
+          psql "$SUBMISSIONS_TEST_URL" -v ON_ERROR_STOP=1 -f db/001_intake.sql
+          npm test
       - run: npm run build
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run test:e2e

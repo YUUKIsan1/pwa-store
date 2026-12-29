@@ -1,7 +1,8 @@
+import Link from "next/link";
 import { CheckCircle2, ChevronDown, CircleMinus, ShieldCheck } from "lucide-react";
 import { sameApp, type Report } from "@/lib/score";
 import { checkedDate } from "@/lib/directory";
-import { publicUrl } from "@/lib/submission";
+import { matchesReport, publicUrl, reportTarget } from "@/lib/submission";
 import { ShareLinks } from "./share-badge";
 
 // Replay the original public request, including its path. Redirect destinations
@@ -13,9 +14,10 @@ export function shareUrls(input: string, origin = "") {
   return { target, page: `${origin}/check?${query}`, image: `${origin}/check/og?${query}` };
 }
 
-type Props = { report: Report; compact?: boolean; share?: ReturnType<typeof shareUrls> };
+type Props = { report: Report; compact?: boolean; share?: ReturnType<typeof shareUrls>; applyFor?: string };
 
-export function Result({ report, compact = false, share }: Props) {
+export function Result({ report, compact = false, share, applyFor }: Props) {
+  const target = applyFor && publicUrl(applyFor);
   // An origin alone cannot tell us whether the checked path was the home page.
   const links = share ?? shareUrls(report.finalOrigin);
   return (
@@ -55,6 +57,12 @@ export function Result({ report, compact = false, share }: Props) {
             </p>
           )}
           {!compact && links && <ShareLinks target={links.target} path={links.page} needsRecheck={!share} />}
+          {target && reportTarget(target) && matchesReport(target, report) && (
+            <Link className="inline-flex min-h-11 items-center font-bold text-brand hover:underline"
+              href={`/submit#url=${encodeURIComponent(target)}`}>
+              このURLで掲載を申請する →
+            </Link>
+          )}
         </div>
         <details open={!compact} className="group">
           <summary className="flex min-h-14 items-center justify-between gap-2 text-sm font-bold">

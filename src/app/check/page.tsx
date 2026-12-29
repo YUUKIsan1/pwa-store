@@ -6,6 +6,7 @@ import { ArrowLeft, CircleAlert, LoaderCircle } from "lucide-react";
 import { Checker } from "@/components/checker";
 import { Result, shareUrls } from "@/components/result";
 import { inspect } from "@/lib/check";
+import { checkBudget } from "@/lib/intake-db";
 import { CheckError } from "@/lib/network";
 
 type Props = { searchParams: Promise<{ url?: string | string[] }> };
@@ -15,6 +16,7 @@ const diagnose = cache(async (input: string | undefined) => {
   const share = input && shareUrls(input, (await storeOrigin()) ?? "");
   if (!share) return { error: "診断には、認証情報やクエリを含まない公開URLが必要です。" };
   try {
+    await checkBudget(await headers());
     return { share, report: await inspect(share.target) };
   } catch (error) {
     return { error: error instanceof CheckError ? error.message : "サイトに接続できませんでした。" };
@@ -67,7 +69,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 
 async function Diagnosis({ input }: { input?: string }) {
   const result = await diagnose(input);
-  if (result.report) return <Result report={result.report} share={result.share} />;
+  if (result.report) return <Result report={result.report} share={result.share} applyFor={result.share.target} />;
   return (
     <div className="surface p-6 text-center sm:p-10" role="alert">
       <CircleAlert className="mx-auto text-amber-700" size={32} aria-hidden />

@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { inspect } from "@/lib/check";
+import { checkBudget } from "@/lib/intake-db";
 import { CheckError } from "@/lib/network";
 import { publicUrl } from "@/lib/submission";
 
@@ -14,6 +15,7 @@ export async function GET(request: Request) {
   // Only the live report can supply the hostname, rank and score.
   let report;
   try {
+    await checkBudget(request.headers);
     report = await inspect(url);
   } catch (error) {
     return fail(error instanceof CheckError ? error.status : 502);

@@ -3,9 +3,7 @@ import assert from "node:assert/strict";
 import { inspect } from "../src/lib/check";
 import { CheckError, fetchPage, type Transport } from "../src/lib/network";
 import { sameApp } from "../src/lib/score";
-import { issueURL } from "../src/lib/submission";
-
-const app = { name: "Notes", category: "生産性・ノート", description: "メモを整理" };
+import { matchesReport } from "../src/lib/submission";
 
 function page(url: string, body = "") {
   return { url: new URL(url), body, headers: {}, status: 200 };
@@ -51,8 +49,8 @@ test("a cross-host HTTP redirect keeps the actual landing page even when the sou
   assert.equal(result.inputOrigin, "http://source.test");
   assert.equal(result.finalOrigin, "http://other.test");
   assert.equal(sameApp(result), false);
-  assert.equal(issueURL({ ...app, url: input }, result), null);
-  assert.equal(issueURL({ ...app, url: destination }, result), null);
+  assert.equal(matchesReport(input, result), false);
+  assert.equal(matchesReport(destination, result), false);
   assert.ok(!requested.includes(alternative));
   assert.deepEqual(
     result.items.filter((item) => item.passed).map((item) => item.id),
@@ -61,7 +59,7 @@ test("a cross-host HTTP redirect keeps the actual landing page even when the sou
 
   const fresh = await inspect(destination, withTransport(send));
   assert.ok(sameApp(fresh));
-  assert.ok(issueURL({ ...app, url: destination }, fresh));
+  assert.ok(matchesReport(destination, fresh));
 });
 
 for (const failure of ["DNS", "connection refused", "second redirect", "404"] as const) {
@@ -132,7 +130,7 @@ test("ordinary same-host HTTP upgrade earns redirect credit", async () => {
   assert.equal(result.finalOrigin, "https://example.com");
   assert.ok(result.items.find((i) => i.id === "redirect")?.passed);
   assert.ok(sameApp(result));
-  assert.ok(issueURL({ ...app, url: input }, result));
+  assert.ok(matchesReport(input, result));
 });
 
 test("a same-origin HTTP response can still discover HTTPS without earning redirect credit", async () => {

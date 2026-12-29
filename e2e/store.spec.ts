@@ -5,7 +5,8 @@ import { inspect } from "../src/lib/check";
 import { score } from "../src/lib/score";
 
 const checkedAt = "2026-12-27T12:34:00.000Z";
-const issue = (page: Page) => page.getByRole("link", { name: "GitHubで申請内容を確認する" });
+const send = (page: Page) => page.getByRole("button", { name: "申請を送信する" });
+const revise = (page: Page) => page.getByRole("button", { name: "入力内容を修正" });
 const submit = (page: Page) => page.getByRole("button", { name: "安全性をチェックする" });
 
 async function application(page: Page, url: string) {
@@ -161,21 +162,22 @@ test("a public URL is used throughout and edits discard the report", async ({ pa
   const url = page.getByLabel("アプリのURL");
   await expect(page.getByText(/クエリを含まない公開URL/)).toBeVisible();
   await expect(submit(page)).toBeDisabled();
-  await expect(issue(page)).toHaveCount(0);
+  await expect(send(page)).toHaveCount(0);
   await url.fill("http://example.test/app#private");
   await submit(page).click();
-  await expect(issue(page)).toBeVisible();
+  await expect(send(page)).toBeVisible();
   await expect(page.getByRole("status")).toContainText("申請はまだ送信されていません");
   await expect(page.getByRole("status")).toContainText("運営の確認待ち");
   expect(requests).toEqual(["http://example.test/app"]);
-  await expect(url).toHaveValue(requests[0]);
-  const link = new URL((await issue(page).getAttribute("href"))!);
-  expect(link.origin + link.pathname).toBe("https://github.com/YUUKIsan1/pwa-store/issues/new");
-  expect(link.searchParams.get("body")).toContain("http://example.test/app");
-  expect(link.searchParams.get("body")).toContain("https://example.test");
-  expect(link.href).not.toMatch(/private|hidden/);
+  const preview = page.getByRole("region", { name: "提出前の確認" });
+  await expect(preview).toContainText("http://example.test/app");
+  await expect(preview).not.toContainText(/private|hidden/);
+  await expect(preview.getByRole("link", { name: /GitHub/ })).toHaveCount(0);
+  await page.getByText("診断結果を確認").click();
+  await expect(preview.getByRole("region", { name: "診断結果" })).toContainText("https://example.test");
+  await revise(page).click();
   await page.getByLabel("紹介文").fill("変更後");
-  await expect(issue(page)).toHaveCount(0);
+  await expect(send(page)).toHaveCount(0);
   await expect(page.getByRole("region", { name: "診断結果" })).toHaveCount(0);
   await expect(submit(page)).toBeEnabled();
 });
@@ -186,28 +188,29 @@ test("a different origin requires a new public URL and a fresh diagnosis", async
   const report = page.getByRole("region", { name: "診断結果" });
   await expect(report).toContainText("https://new.test");
   await expect(report).toContainText("https://old.test");
-  await expect(issue(page)).toHaveCount(0);
+  await expect(send(page)).toHaveCount(0);
   await page.getByRole("button", { name: "転送先を入力欄に反映" }).click();
   const url = page.getByLabel("アプリのURL");
   await expect(url).toHaveValue("https://new.test/");
-  await expect(issue(page)).toHaveCount(0);
+  await expect(send(page)).toHaveCount(0);
   await url.fill("https://new.test/start");
   await submit(page).click();
-  await expect(issue(page)).toBeVisible();
+  await expect(send(page)).toBeVisible();
   expect(requests).toEqual(["https://old.test/app", "https://new.test/start"]);
-  const link = new URL((await issue(page).getAttribute("href"))!);
-  expect(link.searchParams.get("body")).toContain("https://new.test/start");
-  expect(link.href).not.toContain("old.test");
+  const preview = page.getByRole("region", { name: "提出前の確認" });
+  await expect(preview).toContainText("https://new.test/start");
+  await expect(preview).not.toContainText("old.test");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test("a failed check after editing the URL leaves no score or issue link and allows retry", async ({
+test("a failed check after editing the URL leaves no score or submit button and allows retry", async ({
   page,
 }) => {
   await application(page, "https://example.test/app");
   await submit(page).click();
-  await expect(issue(page)).toBeVisible();
+  await expect(send(page)).toBeVisible();
 
+  await revise(page).click();
   await page.getByLabel("アプリのURL").fill("http://source.test/app");
   await page.route(
     "**/api/check",
@@ -219,9 +222,9 @@ test("a failed check after editing the URL leaves no score or issue link and all
   await expect(error).toBeVisible();
   await expect(error).toContainText("ページを取得できませんでした。");
   await expect(page.getByRole("region", { name: "診断結果" })).toHaveCount(0);
-  await expect(issue(page)).toHaveCount(0);
+  await expect(send(page)).toHaveCount(0);
   await expect(submit(page)).toBeEnabled();
   await submit(page).click();
-  await expect(issue(page)).toBeVisible();
+  await expect(send(page)).toBeVisible();
   await expect(error).toHaveCount(0);
 });

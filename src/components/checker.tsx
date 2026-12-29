@@ -97,7 +97,7 @@ export function Checker() {
       </div>
       {report && (
         <div className="wrap pt-7">
-          <Result report={report} />
+          <Result report={report} applyFor={url} />
         </div>
       )}
     </>
