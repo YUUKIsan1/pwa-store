@@ -80,7 +80,7 @@ export const verifiedUsage: Partial<Record<App["slug"], VerifiedUsage>> = {
     free: true,
   },
   pdf24: {
-    scope: "画像からのPDF作成",
+    scope: "画像のPDF化（サーバー処理）",
     source: "https://tools.pdf24.org/ja/images-to-pdf",
     checkedOn: "2026-12-29",
     noLogin: true,

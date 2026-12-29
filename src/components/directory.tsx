@@ -7,6 +7,7 @@ import { filterApps, pageSize } from "@/lib/directory";
 import { AppCard } from "./app-card";
 import { currentResults, forgetResults, rememberResults, updateResults, type DirectoryView } from "./directory-history";
 import { openDirectoryEvent } from "./directory-link";
+import { useCatalogStats } from "./use-catalog-stats";
 import { useBookmarks } from "./use-bookmarks";
 
 const tabs = ["おすすめ", "すべて", "保存済み"] as const;
@@ -26,6 +27,7 @@ export function Directory() {
   const library = tab === "保存済み";
   const emptyLibrary = library && saved.size === 0;
   const results = filterApps({ ...view, saved: library ? saved : undefined });
+  const onLaunch = useCatalogStats(view, results.length === 0);
   const visible = results.slice(0, limit);
   const remaining = results.length - visible.length;
   const cover = tab === "おすすめ" && results.find((app) => app.slug === "squoosh");
@@ -273,6 +275,7 @@ export function Directory() {
                   key={app.slug}
                   app={app}
                   variant="listing"
+                  onLaunch={onLaunch}
                   onDetails={() => rememberResults(view, app.slug)}
                   saved={saved.has(app.slug)}
                   onSave={(keyboard) => {

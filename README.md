@@ -94,6 +94,10 @@ npm start
 - 「優先確認・診断先の不一致」は転送先や提供元の変更を先に調べます。到達不能や不安定な結果は時間をおいて再実行します。単発の障害や通報だけで自動的に掲載を取り消すことはありません。
 - 自動PRの作成には、リポジトリの [GitHub Actions設定](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository) でPRの作成・承認の許可が必要です。既定の権限は読み取り専用のままで構いません。自動承認・自動マージは行いません。更新PRのチェックが承認待ちの場合は、変更を確認してから「Approve workflows to run」を選択します。
 
+## 掲載数を増やすとき
+
+[掲載と計測の記録](docs/catalog.md) に、20件までの確認範囲、100件を想定した負荷試験と利用テストの手順をまとめています。掲載先とアイコンのURLを[出典一覧](docs/catalog-sources.json)にも追加してください。診断サンプルは4件、一覧は12件ずつ、検索は全件が対象です。週次診断は5件ずつ実行します。ローカルの負荷比較は `npm run benchmark:catalog` で再現できます。
+
 ## 掲載元と参考資料
 
 - [ReNote](https://re-note-bate-frontend.vercel.app) ・ [アイコン](https://re-note-bate-frontend.vercel.app/icon.png)

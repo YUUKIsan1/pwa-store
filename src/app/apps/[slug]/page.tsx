@@ -164,7 +164,7 @@ export default async function AppDetails(props: Props) {
               </>
             )}
             <p className="mt-3 rounded-xl bg-mist px-4 py-3 text-[13px] leading-6 text-muted">
-              {observation ? "iPhone・Androidの実機での動作" : "実機での動作"}、オフライン利用、データの処理場所は未確認です。
+              {observation ? "iPhone・Androidの実機での動作" : "実機での動作"}、オフライン利用は未確認です。データの処理場所は実測していません。
             </p>
           </section>
           <CheckSummary report={report} />

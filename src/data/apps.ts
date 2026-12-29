@@ -132,7 +132,7 @@ export const apps = [
     keywords: ["画像をPDFにしたい", "写真をPDFにしたい", "JPGをPDFに変換", "PNGからPDF", "画像からPDF", "PDF変換"],
     url: "https://tools.pdf24.org/ja/",
     category: "PDF・書類",
-    description: "写真やスキャン画像を1つのPDFにできます。画像は提供元のサーバーに送信されます。",
+    description: "写真やスキャン画像を1つのPDFにできます。提供元の案内では画像をサーバーに送信して処理します。",
     tags: ["PDF", "画像変換"],
     gettingStarted: "「画像をPDFに変換」を選択",
   },

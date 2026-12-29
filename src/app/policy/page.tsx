@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
+import { CatalogStats } from "@/components/catalog-stats";
 import { rules } from "@/lib/score";
 
 export const metadata = { title: "安全基準・ポリシー" };
@@ -125,6 +126,7 @@ export default function PolicyPage() {
           問題を報告する <ArrowRight size={17} />
         </Link>
       </section>
+      <CatalogStats />
       <section className="mt-8">
         <h2 className="font-bold">PWA Store自体の脆弱性を見つけた場合</h2>
         <p className="mt-2 text-sm leading-7 text-muted">

@@ -80,7 +80,7 @@ test("each listing has its own preview and dated evidence only for recorded obse
     await expect(page.getByRole("link", { name: "アプリを開く" })).toHaveAttribute("href", app.url);
     const record = observations[app.slug];
     const check = page.getByRole("region", { name: "動作確認" });
-    await expect(check).toContainText("オフライン利用、データの処理場所は未確認");
+    await expect(check).toContainText("オフライン利用は未確認です。データの処理場所は実測していません");
     if (record) {
       await expect(check).toContainText(record.device);
       await expect(check).toContainText(record.checkedOn.replaceAll("-", "/"));

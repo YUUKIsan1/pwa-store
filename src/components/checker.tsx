@@ -3,14 +3,11 @@
 import { useState } from "react";
 import Image from "next/image";
 import { Link2, LoaderCircle, ScanLine } from "lucide-react";
-import { apps, type App } from "@/data/apps";
+import type { App } from "@/data/apps";
 import { useCheck } from "./use-check";
 import { Result } from "./result";
 
-const sampleSlugs = ["renote", "squoosh", "excalidraw", "bentopdf"] as const satisfies readonly App["slug"][];
-const samples = apps.filter((app) => sampleSlugs.some((slug) => slug === app.slug));
-
-export function Checker() {
+export function Checker({ samples }: { samples: Pick<App, "slug" | "url" | "name">[] }) {
   const [url, setUrl] = useState("");
   const { report, pending, error, check, reset } = useCheck();
   return (

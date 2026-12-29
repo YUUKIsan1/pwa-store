@@ -10,9 +10,10 @@ type CardProps = {
   saved: boolean;
   onSave: (keyboard: boolean) => void;
   onDetails?: () => void;
+  onLaunch?: () => void;
 };
 
-export function AppCard({ app, variant, saved, onSave, onDetails }: CardProps) {
+export function AppCard({ app, variant, saved, onSave, onDetails, onLaunch }: CardProps) {
   const cover = variant === "cover";
   const listing = variant === "listing";
   const site = new URL(app.url).hostname;
@@ -74,6 +75,8 @@ export function AppCard({ app, variant, saved, onSave, onDetails }: CardProps) {
         </button>
         <a
           href={app.url}
+          onClick={onLaunch}
+          onAuxClick={(event) => { if (event.button === 1) onLaunch?.(); }}
           target="_blank"
           rel="noopener noreferrer"
           aria-label={`${app.name}を試す（${site}を新しいタブで開く）`}
