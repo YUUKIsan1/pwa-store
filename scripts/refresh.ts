@@ -5,6 +5,7 @@ import { apps } from "../src/data/apps";
 import { inspectRecord } from "../src/lib/check";
 import { CheckError } from "../src/lib/network";
 import { reportFromRecord, sameApp, type CheckRecord } from "../src/lib/score";
+import { monitor, type Observation } from "./listing-monitor";
 import { validateListings } from "./catalog";
 
 export const diagnosticConcurrency = 5;
@@ -46,8 +47,8 @@ async function diagnose(app: Listing, previous: CheckRecord | undefined, inspect
   if (previous && (changedIconFailures || previous.passed.some((key) => !result.passed.includes(key)))) {
     const confirmation = await attempt();
     if (typeof confirmation === "string") return confirmation;
-    if (equivalent(previous, confirmation)) return previous;
-    if (!equivalent(result, confirmation)) return "再診断の結果が不一致";
+    if (equivalent(previous, confirmation) || equivalent(result, confirmation)) return confirmation;
+    return "再診断の結果が不一致";
   }
   return result;
 }
@@ -77,6 +78,7 @@ export async function refresh(
 ) {
   validateListings(listings);
   const records = { ...previous };
+  const observations: Observation[] = [];
   const rows: string[] = [];
   let updated = 0;
   let failed = 0;
@@ -97,6 +99,11 @@ export async function refresh(
   for (const [index, app] of listings.entries()) {
     const before = previous[app.slug];
     const result = results[index];
+    observations.push({
+      slug: app.slug, url: app.url,
+      problem: typeof result === "string" ? result : null,
+      lastSuccess: typeof result === "string" ? before?.checkedAt ?? null : result.checkedAt,
+    });
     const name = app.name.replace(/[\r\n|]/g, " ");
     if (typeof result === "string") {
       failed++;
@@ -130,6 +137,7 @@ export async function refresh(
     "確認日時だけの変更は除外しています。診断結果と到達できなかった掲載先を確認してください。",
   ].join("\n");
   return {
+    observations,
     records: incomplete ? previous : records,
     changed: updated > 0 && !incomplete,
     failed,
@@ -139,8 +147,8 @@ export async function refresh(
 }
 
 // Only pass a fixed flag to Actions. Keep site data and failure details out of workflow commands.
-export function reviewOutput(run: { failed: number }) {
-  return `needs_review=${run.failed > 0}\n`;
+export function reviewOutput(run: { failed: number; attention?: boolean }) {
+  return `needs_review=${run.failed > 0 || !!run.attention}\n`;
 }
 
 async function main() {
@@ -148,7 +156,10 @@ async function main() {
   const previous: Records = JSON.parse(await readFile(path, "utf8"));
   const run = await refresh(apps, previous);
   console.log(run.summary);
-  if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, reviewOutput(run));
+  const { attention, summary } = await monitor(run.observations);
+  if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, summary + "\n");
+  else if (summary) console.error(summary);
+  if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, reviewOutput({ failed: run.failed, attention }));
   if (run.incomplete || run.failed === apps.length) process.exitCode = 1;
   if (!run.changed) return;
   const temporary = path + "." + randomUUID();

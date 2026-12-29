@@ -2,6 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, CodeXml } from "lucide-react";
 import { BadgeEmbed } from "@/components/share-badge";
+import { listingStatus } from "@/lib/listing-status";
+import { ListingNotice } from "@/components/listing-notice";
 import { apps } from "@/data/apps";
 import checks from "@/data/checks.json";
 import { checkedDate, lastCheck } from "@/lib/directory";
@@ -17,7 +19,9 @@ export default async function BadgesPage({
   searchParams: Promise<{ app?: string | string[] }>;
 }) {
   const { app } = await searchParams;
-  const available = apps.filter(({ slug }) => Object.hasOwn(checks, slug) && checks[slug]);
+  const { unavailable, paused } = await listingStatus();
+  if (unavailable || (typeof app === "string" && paused.includes(app))) return <ListingNotice unavailable={unavailable} />;
+  const available = apps.filter(({ slug }) => !paused.includes(slug) && Object.hasOwn(checks, slug) && checks[slug]);
   const selected = available.find(({ slug }) => slug === app) ?? available[0];
 
   if (!selected) {

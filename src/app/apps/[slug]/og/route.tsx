@@ -2,8 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { apps } from "@/data/apps";
-
-export const dynamic = "force-static";
+import { listingStatus } from "@/lib/listing-status";
 
 export function generateStaticParams() {
   return apps.map(({ slug }) => ({ slug }));
@@ -13,6 +12,11 @@ export async function GET(_: Request, { params }: { params: Promise<{ slug: stri
   const { slug } = await params;
   const app = apps.find((entry) => entry.slug === slug);
   if (!app) return new Response(null, { status: 404 });
+
+  const status = await listingStatus();
+  if (status.paused.includes(slug)) {
+    return new Response(null, { status: status.unavailable ? 503 : 404, headers: { "Cache-Control": "no-store" } });
+  }
 
   // 掲載時のローカル画像だけを使い、共有時に外部サイトへアクセスしない。
   const icon = await readFile(join(process.cwd(), "public", "apps", app.slug + ".png"));
@@ -50,6 +54,6 @@ export async function GET(_: Request, { params }: { params: Promise<{ slug: stri
         </div>
       </div>
     ),
-    { width: 1200, height: 630 },
+    { width: 1200, height: 630, headers: { "Cache-Control": "no-store" } },
   );
 }

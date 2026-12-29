@@ -72,6 +72,12 @@ export function buildSearchIndex(source: readonly App[]) {
 
 const searchIndex = buildSearchIndex(apps);
 
+export function publishedIndex(paused: readonly string[]) {
+  if (!paused.length) return searchIndex;
+  const hidden = new Set(paused);
+  return searchIndex.filter(({ app }) => !hidden.has(app.slug));
+}
+
 export function filterApps({
   category = "すべて",
   term = "",

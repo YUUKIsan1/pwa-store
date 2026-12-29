@@ -6,7 +6,7 @@ import type { App } from "@/data/apps";
 import { ShareActions, useOrigin } from "./share-badge";
 import { useBookmarks } from "./use-bookmarks";
 
-type Props = Pick<App, "slug" | "name" | "url" | "tagline">;
+type Props = Pick<App, "slug" | "name" | "tagline"> & { url: string };
 
 export function AppActions({ slug, name, url, tagline }: Props) {
   const { saved, toggle, temporaryOnly } = useBookmarks();

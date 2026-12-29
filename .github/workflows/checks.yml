@@ -30,12 +30,20 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      - name: Test private intake with a disposable database
+      - name: Test intake and listing controls with a disposable database
         env:
           SUBMISSIONS_TEST_URL: postgresql://postgres:ci-local-only@127.0.0.1:5432/pwa_test
         run: |
-          psql "$SUBMISSIONS_TEST_URL" -v ON_ERROR_STOP=1 -f db/001_intake.sql
+          psql "$SUBMISSIONS_TEST_URL" -v ON_ERROR_STOP=1 -f db/001_intake.sql -f db/002_listings.sql
+          psql "$SUBMISSIONS_TEST_URL" -v ON_ERROR_STOP=1 -c "create role web_listings login password 'ci-local-only' in role pwa_listing_reader"
           npm test
       - run: npm run build
+        env:
+          LISTINGS_REQUIRED: "1"
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run test:e2e
+      - name: Test live suspension and restoration with a read-only web role
+        env:
+          LISTINGS_TEST_URL: postgresql://postgres:ci-local-only@127.0.0.1:5432/pwa_test
+          LISTINGS_DATABASE_URL: postgresql://web_listings:ci-local-only@127.0.0.1:5432/pwa_test
+        run: npm run test:listings

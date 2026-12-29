@@ -8,9 +8,11 @@
     "lint": "eslint . --max-warnings=0",
     "test": "node --import tsx --test tests/*.test.ts",
     "review": "node --import tsx scripts/review.ts",
+    "listings": "node --import tsx scripts/listings.ts",
     "moderate": "node --import tsx scripts/moderate.ts",
     "refresh": "node --import tsx scripts/refresh.ts",
     "benchmark:catalog": "NODE_ENV=production node --import tsx scripts/benchmark-catalog.tsx",
+    "test:listings": "playwright test --config playwright.listings.config.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

@@ -1,9 +1,9 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Bookmark, Check, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
-import { apps, categories, featuredSlug, type App } from "@/data/apps";
-import { filterApps, pageSize } from "@/lib/directory";
+import { featuredSlug, type App } from "@/data/apps";
+import { filterApps, pageSize, publishedIndex } from "@/lib/directory";
 import { AppCard } from "./app-card";
 import { currentResults, forgetResults, rememberResults, updateResults, type DirectoryView } from "./directory-history";
 import { openDirectoryEvent } from "./directory-link";
@@ -20,17 +20,22 @@ const conditions = [
 ] as const;
 const picks = ["excalidraw", "photopea", featuredSlug] as const satisfies readonly App["slug"][];
 
-export function Directory() {
-  const { saved, toggle, temporaryOnly } = useBookmarks();
+export function Directory({ paused, guarded }: { paused: string[]; guarded: boolean }) {
+  const catalog = useMemo(() => publishedIndex(paused), [paused]);
+  const categories = [...new Set(catalog.map(({ app }) => app.category))];
+  const { saved: bookmarks, toggle, temporaryOnly } = useBookmarks();
+  // Keep suspended bookmarks on disk so that restoration doesn't lose a user's saved app.
+  const saved = new Set([...bookmarks].filter((slug) => !paused.includes(slug)));
   const [view, setView] = useState<DirectoryView>({ ...defaults, tab: "おすすめ", filtersOpen: false });
   const { tab, term, category, rank, order, filtersOpen, limit = pageSize } = view;
   const library = tab === "保存済み";
   const emptyLibrary = library && saved.size === 0;
-  const results = filterApps({ ...view, saved: library ? saved : undefined });
+  const results = filterApps({ ...view, saved: library ? saved : undefined }, catalog);
   const onLaunch = useCatalogStats(view, results.length === 0);
   const visible = results.slice(0, limit);
   const remaining = results.length - visible.length;
   const cover = tab === "おすすめ" && results.find((app) => app.slug === "squoosh");
+  const recommended = tab === "おすすめ" ? picks.flatMap((slug) => results.filter((app) => app.slug === slug)) : [];
   const active: { label: string; reset: Partial<DirectoryView> }[] = [];
   if (category !== "すべて") active.push({ label: category, reset: { category: defaults.category } });
   if (rank === "A") active.push({ label: "Aランクのみ", reset: { rank: defaults.rank } });
@@ -153,7 +158,7 @@ export function Directory() {
             {label === "保存済み" && <Bookmark size={15} aria-hidden />}
             {label}
             {label !== "おすすめ" && (
-              <span className="text-xs tabular-nums">{label === "保存済み" ? saved.size : apps.length}</span>
+              <span className="text-xs tabular-nums">{label === "保存済み" ? saved.size : catalog.length}</span>
             )}
           </button>
         ))}
@@ -242,25 +247,25 @@ export function Directory() {
         ) : (
           library && <p className="mb-4 text-sm text-muted">マイライブラリはこのブラウザに保存されます。</p>
         )}
-        {cover ? (
-          <div className="grid items-center gap-5 md:gap-7 lg:grid-cols-[1.25fr_1fr] lg:gap-10">
-            <AppCard app={cover} variant="cover" saved={saved.has(cover.slug)} onSave={() => toggle(cover.slug)} />
+        {library && bookmarks.size > saved.size && (
+          <p className="mb-4 text-sm text-muted">掲載停止中のアプリは非表示です。掲載が再開すると保存済みに戻ります。</p>
+        )}
+        {cover || recommended.length ? (
+          <div className={cover ? "grid items-center gap-5 md:gap-7 lg:grid-cols-[1.25fr_1fr] lg:gap-10" : "mx-auto max-w-2xl"}>
+            {cover && <AppCard guarded={guarded} app={cover} variant="cover" saved={saved.has(cover.slug)} onSave={() => toggle(cover.slug)} />}
             <section aria-labelledby="picked-tools">
               <h2 id="picked-tools" className="mb-0.5 text-lg font-bold tracking-tight sm:text-[21px]">おすすめのツール</h2>
               <div className="divide-y divide-line">
-                {picks.map((slug) => {
-                  const app = results.find((entry) => entry.slug === slug);
-                  return app && (
-                    <AppCard key={slug} app={app} variant="pick" saved={saved.has(slug)} onSave={() => toggle(slug)} />
-                  );
-                })}
+                {recommended.map((app) => (
+                  <AppCard guarded={guarded} key={app.slug} app={app} variant="pick" saved={saved.has(app.slug)} onSave={() => toggle(app.slug)} />
+                ))}
               </div>
               <button
                 type="button"
                 onClick={() => selectTab("すべて")}
                 className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand hover:underline"
               >
-                全{apps.length}件を見る <ArrowRight size={16} aria-hidden />
+                全{catalog.length}件を見る <ArrowRight size={16} aria-hidden />
               </button>
             </section>
           </div>
@@ -274,6 +279,7 @@ export function Directory() {
                 <AppCard
                   key={app.slug}
                   app={app}
+                  guarded={guarded}
                   variant="listing"
                   onLaunch={onLaunch}
                   onDetails={() => rememberResults(view, app.slug)}
@@ -307,7 +313,7 @@ export function Directory() {
               <SearchX className="mx-auto mb-3 text-muted" size={32} aria-hidden />
             )}
             <p className="font-medium">
-              {emptyLibrary ? "保存済みのアプリはありません。" : "条件に合うアプリがありません。"}
+              {emptyLibrary ? (bookmarks.size ? "現在表示できる保存済みアプリはありません。" : "保存済みのアプリはありません。") : "条件に合うアプリがありません。"}
             </p>
             {emptyLibrary ? (
               <p className="mt-2 text-sm leading-6 text-muted">
@@ -315,6 +321,7 @@ export function Directory() {
               </p>
             ) : (
               <SearchSuggestions
+                index={catalog}
                 term={term}
                 filtersActive={filtersActive}
                 saved={library ? saved : undefined}
@@ -340,17 +347,18 @@ export function Directory() {
 }
 
 function SearchSuggestions({
-  term, filtersActive, saved, onSearch,
+  index, term, filtersActive, saved, onSearch,
 }: {
+  index: ReturnType<typeof publishedIndex>;
   term: string;
   filtersActive: boolean;
   saved?: ReadonlySet<string>;
   onSearch: (term: string) => void;
 }) {
-  const relaxed = filtersActive && term.trim() ? filterApps({ term, saved }).length : 0;
+  const relaxed = filtersActive && term.trim() ? filterApps({ term, saved }, index).length : 0;
   const choices = saved
-    ? apps.filter((app) => saved.has(app.slug)).map((app) => app.keywords[0])
-    : ["写真を軽くしたい", "お絵描き", "メモを取りたい"];
+    ? index.filter(({ app }) => saved.has(app.slug)).map(({ app }) => app.keywords[0])
+    : ["写真を軽くしたい", "お絵描き", "メモを取りたい"].filter((term) => filterApps({ term }, index).length);
   const suggestions = [...new Set(choices)].filter((choice) => choice !== term.trim()).slice(0, 3);
 
   return (
