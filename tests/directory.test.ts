@@ -16,7 +16,7 @@ test("each listed app has a unique HTTPS URL, icon and matching current diagnost
     assert.equal(url.protocol, "https:");
     assert.equal(url.username + url.password + url.search + url.hash, "");
     assert.match(app.slug, /^[a-z0-9-]+$/);
-    assert.ok(app.description && app.category && app.gettingStarted && app.tags.length);
+    assert.ok(app.tagline && app.description && app.category && app.gettingStarted && app.tags.length);
     const icon = readFileSync("public/apps/" + app.slug + ".png");
     assert.equal(icon.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
     const record = checks[app.slug];
@@ -80,6 +80,9 @@ test("search normalizes width, whitespace and case across tags, names, descripti
   assert.deepEqual(search("PSD"), ["photopea"]);
   assert.deepEqual(search("app.diagrams.net"), ["drawio"]);
   assert.deepEqual(search("手描き風"), ["excalidraw"]);
+  assert.deepEqual(search("写真を軽くしたい"), ["squoosh"]);
+  assert.ok(search("図を描きたい").includes("excalidraw"));
+  assert.deepEqual(search("写真に文字"), ["photopea"]);
   assert.deepEqual(filterApps({ term: "ReNote", category: "デザイン" }), []);
   assert.deepEqual(filterApps({ term: "ReNote", saved: new Set(["squoosh"]) }), []);
   assert.equal(search("  ").length, apps.length);

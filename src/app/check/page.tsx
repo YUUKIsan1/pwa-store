@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { cache, Suspense } from "react";
 import { ArrowLeft, CircleAlert, LoaderCircle } from "lucide-react";
+import { Checker } from "@/components/checker";
 import { Result, shareUrls } from "@/components/result";
 import { inspect } from "@/lib/check";
 import { CheckError } from "@/lib/network";
@@ -34,6 +35,12 @@ async function storeOrigin() {
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const { url } = await searchParams;
+  if (url === undefined) {
+    return {
+      title: "PWA 安全チェッカー",
+      description: "Webアプリの公開URLから通信設定やPWA対応状況を17項目で自動診断します。",
+    };
+  }
   const result = await diagnose(typeof url === "string" ? url : undefined);
   const robots = { index: false, follow: false };
   if (!result.report || !URL.canParse(result.share.page)) return { title: "PWAの診断結果", robots };
@@ -66,7 +73,7 @@ async function Diagnosis({ input }: { input?: string }) {
       <CircleAlert className="mx-auto text-amber-700" size={32} aria-hidden />
       <h2 className="mt-4 text-lg font-bold">診断できませんでした</h2>
       <p className="mt-2 text-sm leading-6 text-muted">{result.error}</p>
-      <Link href="/" className="primary mt-5 text-sm">
+      <Link href="/check" className="primary mt-5 text-sm">
         URLを入力して診断する
       </Link>
     </div>
@@ -75,9 +82,16 @@ async function Diagnosis({ input }: { input?: string }) {
 
 export default async function CheckPage({ searchParams }: Props) {
   const { url } = await searchParams;
+  if (url === undefined) {
+    return (
+      <div className="pb-10 [&_.hero_button]:min-w-11">
+        <Checker />
+      </div>
+    );
+  }
   return (
     <div className="wrap max-w-[780px] pt-3 pb-12 sm:pt-6">
-      <Link href="/" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand">
+      <Link href="/check" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand">
         <ArrowLeft size={17} /> 別のサイトを診断する
       </Link>
       <h1 className="mt-4 mb-5 text-2xl font-bold tracking-tight sm:text-3xl">PWA 安全チェッカー</h1>

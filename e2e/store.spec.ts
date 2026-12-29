@@ -58,6 +58,8 @@ test("failed diagnosis can be retried and the scored site is visible", async ({ 
     return route.fulfill({ json: report });
   });
   await page.goto("/");
+  await page.getByRole("link", { name: "URL診断" }).click();
+  await expect(page).toHaveURL("/check");
   await expect(page.getByText("17項目で自動診断します。")).toBeVisible();
   const url = page.getByLabel("診断するURL");
   await url.fill("https://old.test/");
@@ -121,25 +123,28 @@ test("a controlling service worker caches static files only and recovers from of
     const response = await page.reload({ waitUntil: "domcontentloaded" });
     expect(response?.fromServiceWorker()).toBe(true);
     await expect(page.getByRole("heading", { name: "オフラインです" })).toBeVisible();
+    await expect(page.getByRole("searchbox")).toHaveCount(0);
     await expect(page.getByLabel("診断するURL")).toHaveCount(0);
   } finally {
     await context.setOffline(false);
   }
   await page.getByRole("link", { name: "再読み込み" }).click();
-  await expect(page.getByLabel("診断するURL")).toBeVisible();
+  await expect(page.getByRole("searchbox")).toBeVisible();
+  await expect(page.getByRole("link", { name: "URL診断" })).toHaveAttribute("href", "/check");
 });
 
 test("clear search and category filters after an empty result, then switch installation guides", async ({
   page,
 }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "絞り込み" }).click();
   await page.getByRole("button", { name: "デザイン" }).click();
   await page.getByRole("searchbox").fill("ReNote");
   await expect(page.getByText("条件に合うアプリがありません。")).toBeVisible();
   await page.getByRole("button", { name: "検索条件をクリア" }).click();
   await expect(page.getByRole("searchbox")).toHaveValue("");
   await expect(page.getByRole("button", { name: "すべて" })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("link", { name: /ReNote/ }).click();
+  await page.getByRole("link", { name: "ReNoteの詳細" }).click();
   const panel = page.getByRole("tabpanel");
   await expect(panel).toContainText("Safari");
   await page.getByRole("tab", { name: "Android Chrome" }).click();

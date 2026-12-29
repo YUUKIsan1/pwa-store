@@ -2,14 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { Plus } from "lucide-react";
+import { DirectoryLink } from "@/components/directory-link";
 import { ServiceWorkerRegistration } from "@/components/sw-register";
 import mark from "./icon.svg";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "PWA Store | PWA 安全チェッカー", template: "%s | PWA Store" },
+  title: { default: "PWA Store | すぐに使えるWebアプリ", template: "%s | PWA Store" },
   description:
-    "URLからWebアプリの安全性とPWA対応状況を診断。検証済みアプリのスコアやホーム画面への追加方法も確認できます。",
+    "画像編集やメモ、図解など、目的に合うWebアプリを探してブラウザですぐに試せます。ホーム画面への追加方法や公開ページの診断結果も確認できます。",
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
@@ -17,27 +18,28 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <html lang="ja">
       <body className="flex min-h-dvh flex-col">
         <ServiceWorkerRegistration />
-        <header className="border-b border-line bg-white">
+        <header className="border-b border-line">
           <div className="wrap flex h-16 items-center justify-between md:h-[76px]">
             <Link
               href="/"
-              className="flex min-h-11 items-center gap-2 text-[21px] font-extrabold tracking-[-.045em] sm:text-[25px]"
+              className="flex min-h-11 items-center gap-1.5 text-[19px] font-extrabold tracking-[-.045em] sm:gap-2 sm:text-[25px]"
             >
-              <Image src={mark} alt="" width={37} height={37} className="size-8 sm:size-[37px]" unoptimized />
+              <Image src={mark} alt="" width={37} height={37} className="size-7 sm:size-[37px]" unoptimized />
               PWA Store
             </Link>
-            <nav aria-label="メイン" className="flex items-center gap-8 text-sm font-semibold">
-              <Link href="/#directory" className="hidden py-3 hover:text-brand md:block">
-                アプリ一覧
-              </Link>
+            <nav aria-label="メイン" className="flex items-center gap-3 text-xs font-semibold sm:gap-7 sm:text-sm">
+              <DirectoryLink />
               <Link href="/#about" className="hidden py-3 hover:text-brand md:block">
                 安全性について
               </Link>
+              <Link href="/check" className="inline-flex min-h-11 items-center hover:text-brand">
+                URL診断
+              </Link>
               <Link
                 href="/submit"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-brand/35 px-3 text-[13px] text-brand transition hover:bg-blue-50 sm:px-5 sm:text-sm"
+                className="inline-flex min-h-11 items-center gap-1 rounded-xl px-1 text-brand transition hover:bg-brand/5 sm:gap-1.5 sm:border sm:border-brand/35 sm:px-5"
               >
-                <Plus size={18} />
+                <Plus size={17} aria-hidden className="max-[360px]:hidden" />
                 掲載を申請
               </Link>
             </nav>

@@ -178,7 +178,7 @@ for (const { input, status, finalOrigin } of [
       const root = new URL("/", input).href;
       const query = new URLSearchParams({ url: root });
       const link = `${origin}/check?${query}`;
-      await page.goto(origin);
+      await page.goto(origin + "/check");
       await page.getByLabel("診断するURL").fill(input);
       await page.getByRole("button", { name: "チェックする" }).click();
       const report = page.getByRole("region", { name: "診断結果" });

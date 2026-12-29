@@ -1,0 +1,119 @@
+import { expect, test, type Page } from "@playwright/test";
+import { apps } from "../src/data/apps";
+
+test.use({ serviceWorkers: "block" });
+
+async function expectFirstScreen(page: Page) {
+  await expect(page.getByRole("searchbox", { name: "アプリを検索" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("link", { name: "Squooshの詳細" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText("写真を圧縮・変換", { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("link", { name: /^Squooshを試す/ })).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+}
+
+test("search and a usable app appear before scrolling, with access to diagnosis and submission", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page).toHaveTitle(/PWA Store.*すぐに使えるWebアプリ/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("すぐに使えるWebアプリ");
+  await expectFirstScreen(page);
+  const nav = page.getByRole("navigation", { name: "メイン" });
+  await expect(nav.getByRole("link", { name: "URL診断" })).toHaveAttribute("href", "/check");
+  await expect(nav.getByRole("link", { name: "掲載を申請" })).toHaveAttribute("href", "/submit");
+  await page.getByRole("searchbox").fill("写真を軽くしたい");
+  await expect(page.getByRole("tab", { name: /すべて/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { level: 3 })).toHaveText(["Squoosh"]);
+  await page.getByRole("tab", { name: "おすすめ" }).click();
+  await expect(page.getByRole("searchbox")).toHaveValue("");
+  await expect(page.getByRole("article")).toHaveCount(4);
+});
+
+test("each listing shows its destination and offers separate detail, save and launch actions", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: `全${apps.length}件を見る` }).click();
+  await expect(page.getByRole("article")).toHaveCount(apps.length);
+  for (const app of apps) {
+    const card = page.getByRole("article").filter({ has: page.getByText(app.name, { exact: true }) });
+    await expect(card.getByText(new URL(app.url).hostname, { exact: true })).toBeVisible();
+    await expect(card.getByRole("link", { name: app.name + "の詳細" })).toHaveAttribute("href", "/apps/" + app.slug);
+    await expect(card.getByRole("button", { name: app.name + "を保存" })).toBeVisible();
+    const launch = card.getByRole("link", { name: app.name + "を試す" });
+    await expect(launch).toHaveAttribute("href", app.url);
+    await expect(launch).toHaveAttribute("target", "_blank");
+    await expect(launch).toHaveAttribute("rel", "noopener noreferrer");
+  }
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const wraps = await page.getByRole("heading", { level: 3 }).evaluateAll((names) =>
+    names.filter((name) => name.clientHeight > Math.ceil(parseFloat(getComputedStyle(name).lineHeight)))
+      .map((name) => name.textContent),
+  );
+  expect(wraps).toEqual([]);
+});
+
+test("the directory link still reaches every app from details and the desktop menu", async ({ page }) => {
+  await page.goto("/apps/devdocs");
+  await page.getByRole("link", { name: "アプリ一覧に戻る" }).click();
+  await expect(page).toHaveURL("/#directory");
+  await expect(page.getByRole("article")).toHaveCount(apps.length);
+  await page.getByRole("tab", { name: "おすすめ" }).click();
+  await expect(page.getByRole("article")).toHaveCount(4);
+  const menu = page.getByRole("link", { name: "アプリ一覧", exact: true });
+  if (await menu.isVisible()) {
+    await menu.click();
+    await expect(page.getByRole("article")).toHaveCount(apps.length);
+  }
+});
+
+test.describe("direct launch", () => {
+  test.use({ hasTouch: true, colorScheme: "dark" });
+
+  test("browsing and saving stay local until a deliberate launch, independently of details", async ({
+    context, page, baseURL,
+  }, testInfo) => {
+    const touch = testInfo.project.name === "mobile";
+    if (touch) await page.setViewportSize({ width: 390, height: 844 });
+    const requests: string[] = [];
+    await context.route(
+      (url) => url.origin !== baseURL || url.pathname === "/api/check" ||
+        (url.pathname === "/check" && url.searchParams.has("url")),
+      async (route) => {
+        requests.push(route.request().url());
+        await route.fulfill({ contentType: "text/html", body: "App" });
+      },
+    );
+    await page.goto("/");
+    await expectFirstScreen(page);
+    const detail = page.getByRole("link", { name: "Squooshの詳細" });
+    const save = page.getByRole("button", { name: "Squooshを保存" });
+    const trial = page.getByRole("link", { name: "Squooshを試す（squoosh.appを新しいタブで開く）" });
+    if (touch) {
+      await save.tap();
+    } else {
+      await detail.focus();
+      await page.keyboard.press("Tab");
+      await expect(save).toBeFocused();
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Tab");
+      await expect(trial).toBeFocused();
+    }
+    await expect(page.getByRole("tab", { name: /保存済み/ })).toHaveAccessibleName(/^保存済み\s*1$/);
+    await expect(page).toHaveURL("/");
+    expect(requests).toEqual([]);
+    const opened = page.waitForEvent("popup");
+    if (touch) await trial.tap();
+    else await page.keyboard.press("Enter");
+    const popup = await opened;
+    await expect(popup).toHaveURL("https://squoosh.app/");
+    await popup.close();
+    await expect(page).toHaveURL("/");
+    await expect(page.getByRole("button", { name: "Squooshの保存を解除" })).toBeVisible();
+    if (touch) await detail.tap();
+    else await detail.press("Enter");
+    await expect(page).toHaveURL("/apps/squoosh");
+    expect(requests).toEqual(["https://squoosh.app/"]);
+  });
+});
