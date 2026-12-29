@@ -5,7 +5,7 @@ import { ArrowRight, Bookmark, Search, SearchX, SlidersHorizontal } from "lucide
 import { apps, categories, featuredSlug, type App } from "@/data/apps";
 import { filterApps } from "@/lib/directory";
 import { AppCard } from "./app-card";
-import { reopenDirectoryEvent } from "./directory-link";
+import { openDirectoryEvent } from "./directory-link";
 import { useBookmarks } from "./use-bookmarks";
 
 const tabs = ["おすすめ", "すべて", "保存済み"] as const;
@@ -37,17 +37,19 @@ export function Directory() {
   // ヘッダーや詳細から一覧を開くときは、検索・絞り込みを解除して全件表示へ。
   useLayoutEffect(() => {
     function openDirectory() {
-      if (window.location.hash !== "#directory") return;
       clearFilters();
       setFiltersOpen(false);
       setTab("すべて");
     }
-    openDirectory();
-    window.addEventListener("hashchange", openDirectory);
-    window.addEventListener(reopenDirectoryEvent, openDirectory);
+    function syncHash() {
+      if (window.location.hash === "#directory") openDirectory();
+    }
+    syncHash();
+    window.addEventListener("hashchange", syncHash);
+    window.addEventListener(openDirectoryEvent, openDirectory);
     return () => {
-      window.removeEventListener("hashchange", openDirectory);
-      window.removeEventListener(reopenDirectoryEvent, openDirectory);
+      window.removeEventListener("hashchange", syncHash);
+      window.removeEventListener(openDirectoryEvent, openDirectory);
     };
   }, []);
 

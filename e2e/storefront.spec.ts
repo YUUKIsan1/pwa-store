@@ -110,6 +110,34 @@ test("the header restores all apps after a search, including repeated visits to 
   await expect(page.getByLabel("並び替え")).toHaveValue("recommended");
 });
 
+for (const [link, path, heading] of [
+  ["Squooshの詳細", "/apps/squoosh", "Squoosh"],
+  ["URL診断", "/check", "PWA 安全チェッカー"],
+  ["掲載を申請", "/submit", "アプリの掲載申請"],
+]) {
+  test(`browser history restores the header directory after visiting ${path}`, async ({ page }, testInfo) => {
+    if (testInfo.project.name === "mobile") await page.setViewportSize({ width: 768, height: 1024 });
+    await page.goto("/");
+    await page.getByRole("link", { name: "アプリ一覧", exact: true }).click();
+    await expect(page).toHaveURL("/#directory");
+    await expect(page.getByRole("article")).toHaveCount(apps.length);
+
+    const title = page.getByRole("heading", { level: 1 });
+    await page.getByRole("link", { name: link, exact: true }).click();
+    await expect(page).toHaveURL(path);
+    await expect(title).toHaveText(heading);
+
+    await page.goBack();
+    await expect(page).toHaveURL("/#directory");
+    await expect(page.getByRole("tab", { name: /すべて/ })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("article")).toHaveCount(apps.length);
+
+    await page.goForward();
+    await expect(page).toHaveURL(path);
+    await expect(title).toHaveText(heading);
+  });
+}
+
 test.describe("direct launch", () => {
   test.use({ hasTouch: true, colorScheme: "dark" });
 
