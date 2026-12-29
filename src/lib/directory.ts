@@ -43,9 +43,19 @@ export function filterApps({
     .filter((app) => {
       if (saved && !saved.has(app.slug)) return false;
       if (category !== "すべて" && category !== app.category) return false;
+      if (!words.length) return true;
       const tags = app.tags.map((tag) => `#${tag}`);
       const text = normalize(
-        [app.name, app.description, app.category, app.url, app.gettingStarted, ...tags].join(" "),
+        [
+          app.name,
+          app.tagline,
+          app.description,
+          app.category,
+          app.url,
+          app.gettingStarted,
+          ...tags,
+          ...("keywords" in app ? app.keywords : []),
+        ].join(" "),
       );
       return words.every((word) => text.includes(word));
     })

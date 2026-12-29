@@ -5,6 +5,8 @@
   --color-ink: #101e3c;
   --color-muted: #566680;
   --color-line: #dfe6f0;
+  --color-mist: #f3f6fb;
+  --color-wash: #eaf1ff;
   --font-sans:
     "Inter", "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", Meiryo,
     sans-serif;
@@ -102,5 +104,25 @@
       transform: translateY(-50%);
       margin: 0;
     }
+  }
+}
+
+/* Only the storefront uses the visitor's color scheme. */
+@media (prefers-color-scheme: dark) {
+  body:has(#directory) {
+    color-scheme: dark;
+    --color-ink: #f1f5ff;
+    --color-brand: #a3beff;
+    --color-muted: #b6c2d4;
+    --color-line: #2c384c;
+    --color-mist: #212e42;
+    --color-wash: #24365b;
+    background-color: #121a29;
+  }
+  body:has(#directory) ::placeholder {
+    color: var(--color-muted);
+  }
+  body:has(#directory) :focus-visible {
+    outline-color: var(--color-brand);
   }
 }

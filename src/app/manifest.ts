@@ -3,9 +3,9 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "PWA Store｜PWA 安全チェッカー",
+    name: "PWA Store",
     short_name: "PWA Store",
-    description: "Webアプリの安全性とPWA対応を診断し、検証済みのアプリを探せます。",
+    description: "すぐに使えるWebアプリを探して試せます。気に入ったアプリは保存できます。",
     lang: "ja",
     start_url: "/",
     scope: "/",

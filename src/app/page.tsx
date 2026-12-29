@@ -1,33 +1,23 @@
-import { ShieldCheck } from "lucide-react";
-import { Checker } from "@/components/checker";
+import Link from "next/link";
+import { ChevronRight, ShieldCheck } from "lucide-react";
 import { Directory } from "@/components/directory";
 
 export default function Home() {
   return (
-    <>
-      <div className="[&_.hero_button]:min-w-11">
-        <Checker />
-      </div>
-      <div className="wrap">
-        <Directory />
-        <section id="about" className="my-10 flex gap-3 rounded-2xl bg-slate-50 p-5 sm:my-14 sm:gap-4 sm:p-7">
-          <ShieldCheck size={24} className="text-brand" />
-          <div>
-            <h2 className="font-bold">安全性の考え方</h2>
-            <p className="mt-2 text-sm leading-7 text-muted">
-              通信やセキュリティ設定などを自動診断し、掲載後も毎週再確認します。スコアとその根拠は各アプリの詳細で公開します。「検証済み」は確認を行ったことを示し、安全を保証するものではありません。
-            </p>
-            <p className="mt-2 text-xs leading-6 text-muted">
-              ランクの目安　
-              {["A 80〜100点", "B 60〜79点", "C 40〜59点", "D 0〜39点"].map((band) => (
-                <span key={band} className="mr-3 inline-block">
-                  {band}
-                </span>
-              ))}
-            </p>
-          </div>
-        </section>
-      </div>
-    </>
+    <div className="wrap">
+      <Directory />
+      <section id="about" className="my-7 grid grid-cols-[auto_1fr] items-center gap-x-3 rounded-2xl bg-mist p-4 sm:my-10 sm:grid-cols-[auto_1fr_auto] sm:gap-x-4 sm:p-6">
+        <ShieldCheck size={24} className="text-brand" aria-hidden />
+        <div>
+          <h2 className="text-sm font-bold sm:text-base">掲載後も毎週、公開ページを自動チェック</h2>
+          <p className="mt-1 text-xs leading-5 text-muted sm:text-sm">
+            通信設定やPWA対応状況を確認しています。診断結果は安全性を保証するものではありません。
+          </p>
+        </div>
+        <Link href="/policy" className="col-start-2 inline-flex min-h-11 items-center gap-1 justify-self-start text-sm font-semibold text-brand sm:col-start-3">
+          診断基準を見る <ChevronRight size={16} aria-hidden />
+        </Link>
+      </section>
+    </div>
   );
 }

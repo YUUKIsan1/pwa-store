@@ -1,6 +1,6 @@
 # PWA Store
 
-Webアプリの公開URLを17項目で診断し、掲載アプリの検証結果とホーム画面への追加方法を案内する日本語サイトです。Next.js App Router、TypeScript、Tailwind CSSを使用しています。
+目的に合うWebアプリを探して、ブラウザからすぐに試せる日本語のアプリストアです。掲載アプリの診断結果とホーム画面への追加方法も案内します。Next.js App Router、TypeScript、Tailwind CSSを使用しています。
 
 ## 起動と確認
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-[トップページ](http://localhost:3000) から診断、掲載アプリの検索、詳細表示、掲載申請を試せます。Vercelではリポジトリ直下をNext.jsプロジェクトとして使用します。DBや環境変数、GitHubトークンは不要です。診断にはNode.js環境からのDNSとHTTP(S)通信が必要です。
+[トップページ](http://localhost:3000) からアプリの検索、起動、保存、詳細表示、掲載申請を試せます。[URL診断](http://localhost:3000/check) では公開URLを17項目で確認できます。既存の共有リンク `/check?url=...` でも診断できます。Vercelではリポジトリ直下をNext.jsプロジェクトとして使用します。DBや環境変数、GitHubトークンは不要です。診断にはNode.js環境からのDNSとHTTP(S)通信が必要です。
 
 ```sh
 npm run lint
@@ -20,7 +20,7 @@ npm run build
 npm start
 ```
 
-初回は `npx playwright install --only-shell chromium` を実行します。`npm run build` の後に `npm run test:e2e` で375pxと1440pxの画面テストを実行できます。PRではGitHub Actionsがlint、単体テスト、ビルド、画面テストを実行します。画面テストの診断APIは模擬応答を使い、外部サイトへの診断依頼やIssue投稿は行いません。
+初回は `npx playwright install --only-shell chromium` を実行します。`npm run build` の後に `npm run test:e2e` で375pxと1440pxの画面テストを実行できます。トップ画面では320px幅の折り返しと390px幅のタッチ操作も確認します。PRではGitHub Actionsがlint、単体テスト、ビルド、画面テストを実行します。画面テストの診断APIとアプリの起動先は模擬応答を使い、外部サイトへの診断依頼やIssue投稿は行いません。
 
 ## 診断の読み方
 

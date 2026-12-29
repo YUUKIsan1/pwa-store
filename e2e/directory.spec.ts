@@ -3,7 +3,7 @@ import { apps } from "../src/data/apps";
 import { lastCheck } from "../src/lib/directory";
 
 function directory(page: Page) {
-  const root = page.getByRole("region", { name: "検証済み PWA ディレクトリ" });
+  const root = page.getByRole("region", { name: "すぐに使えるWebアプリ" });
   const button = (name: string) => root.getByRole("button", { name, exact: true });
   return {
     all: root.getByRole("tab", { name: /すべて/ }),
@@ -73,6 +73,7 @@ test("search, category, rank and score order apply only to saved apps and reset 
 }) => {
   await page.goto("/");
   const ui = directory(page);
+  await ui.all.click();
   const selected = apps.filter((app) =>
     ["renote", "squoosh", "excalidraw", "drawio", "tldraw"].includes(app.slug),
   );
@@ -82,6 +83,7 @@ test("search, category, rank and score order apply only to saved apps and reset 
   await ui.search.fill("＃ホワイトボード");
   await expect(ui.names).toHaveText(["Excalidraw", "tldraw"]);
   await ui.search.clear();
+  await ui.button("絞り込み").click();
   await ui.button("デザイン").click();
   const design = selected.filter((app) => app.category === "デザイン");
   await expect(ui.names).toHaveText(design.map((app) => app.name));

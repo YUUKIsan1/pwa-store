@@ -4,6 +4,7 @@ export const apps = [
   {
     slug: featuredSlug,
     name: "ReNote",
+    tagline: "メモ・タスク・予定を管理",
     url: "https://re-note-bate-frontend.vercel.app",
     category: "生産性・ノート",
     description: "メモやタスク、予定をプロジェクトごとにまとめて管理できます。",
@@ -13,6 +14,8 @@ export const apps = [
   {
     slug: "squoosh",
     name: "Squoosh",
+    tagline: "写真を圧縮・変換",
+    keywords: ["写真を軽くしたい", "画像を軽くしたい"],
     url: "https://squoosh.app",
     category: "画像編集",
     description: "元の画像と仕上がりを見比べながら、ブラウザで画像を圧縮・変換できます。",
@@ -22,6 +25,8 @@ export const apps = [
   {
     slug: "excalidraw",
     name: "Excalidraw",
+    tagline: "手描き風の図を描く",
+    keywords: ["図を描きたい", "お絵描き"],
     url: "https://excalidraw.com",
     category: "デザイン",
     description: "手描き風の図やアイデアを描いて共有できるオンラインホワイトボードです。",
@@ -31,6 +36,7 @@ export const apps = [
   {
     slug: "devdocs",
     name: "DevDocs",
+    tagline: "APIの使い方を検索",
     url: "https://devdocs.io/",
     category: "開発",
     description: "言語やライブラリを横断して、関数やプロパティの使い方を検索できます。",
@@ -40,6 +46,7 @@ export const apps = [
   {
     slug: "photopea",
     name: "Photopea",
+    tagline: "写真に文字を入れる",
     url: "https://www.photopea.com/",
     category: "画像編集",
     description: "レイヤーやマスクを使って写真を補正し、文字を重ねてバナーを作れます。",
@@ -49,6 +56,8 @@ export const apps = [
   {
     slug: "drawio",
     name: "draw.io",
+    tagline: "フローチャートを作る",
+    keywords: ["図を描きたい"],
     url: "https://app.diagrams.net/",
     category: "デザイン",
     description: "図形を矢印でつないで、仕事の流れやシステムの構成を図にできます。",
@@ -58,6 +67,7 @@ export const apps = [
   {
     slug: "monkeytype",
     name: "Monkeytype",
+    tagline: "タイピングを練習",
     url: "https://monkeytype.com/",
     category: "学習・練習",
     description: "英単語を打ちながら、タイピングの速さと正確さを測れます。",
@@ -67,6 +77,7 @@ export const apps = [
   {
     slug: "svgomg",
     name: "SVGOMG",
+    tagline: "SVGファイルを軽くする",
     url: "https://jakearchibald.github.io/svgomg/",
     category: "開発",
     description: "プレビューで見た目を確認しながら、SVGの不要な記述を削って軽量化できます。",
@@ -76,6 +87,7 @@ export const apps = [
   {
     slug: "geogebra",
     name: "GeoGebra",
+    tagline: "数式をグラフにする",
     url: "https://www.geogebra.org/calculator",
     category: "学習・練習",
     description: "数式を入力してグラフを描き、係数を変えたときの動きを確かめられます。",
@@ -85,6 +97,8 @@ export const apps = [
   {
     slug: "tldraw",
     name: "tldraw",
+    tagline: "付箋でアイデアを整理",
+    keywords: ["図を描きたい", "お絵描き"],
     url: "https://www.tldraw.com/",
     category: "デザイン",
     description: "広いキャンバスにスケッチや付箋を並べて、アイデアを整理できます。",
