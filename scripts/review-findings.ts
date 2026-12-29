@@ -69,9 +69,14 @@ const action = /^(?:通信に[はも]?対応|対応|導入|実装|設定|使用|
 const absence = /^(?:非対応|未(?:対応|設定|導入|実装|使用|提供|登録|公開)|不使用|無効|ありません|ない|なし|無し)/u;
 const negation = /^[はもを]?(?:し|され|でき|では?|じゃ|が)?(?:て[はも]?(?:い|おり|おら)?)?(?:ありません|ません|[な無]い|なかった|なくな|せず|ず)/u;
 const negativeExperience = /^(?:した|された|できた|た|する|る)?(?:こと|事)[がはも](?:一度も)?(?:でき)?(?:ありません|ません|[な無]い|なかった)/u;
-const uncertain = /予定|未定|未確認|不明|検討|わけ(?:では|じゃ)|ないこと[はも]|なくても|とは限ら|とは言え|かどうか|かもしれ|場合|について|\?/u;
+const uncertain = /未定|未確認|不明|検討|わけ(?:では|じゃ)|ないこと[はも]|なくても|とは限ら|とは言え|かどうか|かもしれ|場合|について|\?/u;
 const request = /ください|下さい|お願い|おねがい|[てで](?:ほしい|欲しい|いただきたい|いただければ|いただけると)|(?:ません|ないです|ます)か$/u;
-const intent = /たい(?:です|と|な|の|$)|たく(?:て|思|考)|つもり|希望|計画|ようと(?:思|考)|目指[しす]/u;
+const intent = /たい(?:です|と|な|の|$)|たく(?:て|思|考)|つもり|ようと(?:思|考)|目指[しす]/u;
+// Match the predicate ("計画です", "希望しています"), leaving objects like "旅行計画を"
+// and modifiers like "希望の日時" or "希望した時間" for the clause's own verb.
+const plannedAction = /(?:る|対応|導入|実装|登録|追加|公開|提供)(?:予定|計画)の|(?:予定|計画)を(?:立て|進め)/u;
+const nominalIntent = /(?:予定|計画|希望)(?:$|だ|で(?!き)|中|段階|[がはもに](?:あ[るり]|[な無]い|ござ)|とな)/u;
+const verbalIntent = /(?:予定|計画|希望)(?:[をにと]?し(?:$|ま|な|た$|て(?!いる)|ている(?:$|段階|ところ|最中|ため))|する$|され|いたし)/u;
 const connective = /^(?:し|(?:し|され|でき)?て(?:おり)?)$/u;
 const statementEnd = /(?:です|でした|ます|ました|ません|ない|なかった|ある|する|なる|ている|える|できる|済み?|提供中|公開中|利用可能|対応|なしで?|不要で?)$/u;
 
@@ -85,7 +90,8 @@ const affirmative = [
 ];
 
 function nonAssertion(text: string) {
-  return uncertain.test(text) || request.test(text) || intent.test(text);
+  return uncertain.test(text) || request.test(text) || intent.test(text) ||
+    plannedAction.test(text) || nominalIntent.test(text) || verbalIntent.test(text);
 }
 
 // "導入し、登録し、…する予定" shares one predicate. Stop at the first

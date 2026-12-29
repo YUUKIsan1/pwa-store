@@ -204,6 +204,48 @@ test("a wish applies to the actions leading up to it", () => {
   }
 });
 
+test("plan and preference nouns do not hide a current feature from the recheck", () => {
+  const passed = score(["https", "worker"]);
+  const detected = {
+    ...sample.diagnosis, score: passed.score,
+    missing: passed.items.filter((item) => !item.passed).map((item) => item.label),
+  };
+  const claim = { topic: "worker", sentence: 1 } as const;
+  for (const ending of [
+    "旅行計画をオフラインで編集できます。", "旅行日程をオフラインで編集できます。",
+    "希望の日時に通知を送ります。", "指定の日時に通知を送ります。",
+    "希望する日時を選べます。", "予定を保存し、希望者に通知を送ります。",
+    "利用者が希望した時間に通知します。", "カレンダーにある予定を表示できます。",
+    "旅行計画の共有ができます。", "予定の一覧をオフラインでも確認できます。",
+    "利用者が希望している条件で検索できます。", "予定にあわせて通知します。",
+  ]) {
+    const description = "Service Workerを登録し、" + ending;
+    const missing = findings({ ...sample, description }, [claim]);
+    assert.equal(missing.紹介文[0].所見, "要確認", description);
+    assert.deepEqual(missing.flags, ["description"], description);
+    const present = findings({ ...sample, description, diagnosis: detected }, [claim]);
+    assert.equal(present.紹介文[0].所見, "関連する根拠あり", description);
+    assert.deepEqual(present.flags, [], description);
+  }
+});
+
+test("a plan or wish expressed by the predicate still applies to the whole sequence", () => {
+  for (const ending of [
+    "旅行計画をオフラインで編集できるようにする計画です。",
+    "希望の日時に通知を送る予定です。", "通知機能の追加を希望しています。",
+    "同期機能の追加を計画中です。", "オフライン対応を計画しています。",
+    "同期機能を追加予定で、リリースは来月です。", "オフライン対応予定のアプリです。",
+    "通知機能の追加を希望いたします。", "オフライン対応の予定はありません。",
+    "同期機能の追加を計画している段階です。",
+    "旅行計画を編集できるようにしたいです。", "予定を保存できるようにしてください。",
+  ]) {
+    const description = "Web App Manifestを導入し、Service Workerを登録し、" + ending;
+    const report = findings({ ...sample, description }, [{ topic: "manifest", sentence: 1 }, { topic: "worker", sentence: 1 }]);
+    assert.deepEqual(report.紹介文.map((entry) => entry.所見), ["不明", "不明"], description);
+    assert.deepEqual(report.flags, [], description);
+  }
+});
+
 test("linked actions share the final predicate even when only the first feature was extracted", () => {
   const claims = [{ topic: "manifest", sentence: 1 }, { topic: "worker", sentence: 1 }] as const;
   for (const prefix of [
