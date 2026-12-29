@@ -72,13 +72,14 @@ const negativeExperience = /^(?:した|された|できた|た|する|る)?(?:�
 const uncertain = /未定|未確認|不明|検討|わけ(?:では|じゃ)|ないこと[はも]|なくても|とは限ら|とは言え|かどうか|かもしれ|場合|について|\?/u;
 const request = /ください|下さい|お願い|おねがい|[てで](?:ほしい|欲しい|いただきたい|いただければ|いただけると)|(?:ません|ないです|ます)か$/u;
 const intent = /たい(?:です|と|な|の|$)|たく(?:て|思|考)|つもり|ようと(?:思|考)|目指[しす]/u;
-const planAfterAction = /(?:する|される|できる|使う|使える|(?:し|され|でき|使わ)ない|(?:対応|導入|実装|登録|追加|公開|提供)の?)\s*(?:予定|計画)/gu;
+const planAfterAction = /(?:する|される|できる|使う|使える|(?:し|され|でき|使わ)ない|(?:対応|導入|実装|登録|追加|公開|提供)の?)\s*(?:予定|計画)|る(?:予定|計画)(?=の)/gu;
+const calendarOperation = /(?:表示|選択|確認|閲覧|検索|編集|保存|共有|同期|管理|登録|追加|削除)(?:し|する|され|でき|可能)|選[ぶびべ]|見られ|並[ぶびん]/u;
 // Match the predicate ("計画です", "希望しています"), leaving objects like "旅行計画を"
 // and modifiers like "希望の日時" or "希望した時間" for the clause's own verb.
 const nominalIntent = /(?:予定|計画|希望)(?:$|だ|で(?!き)|中|段階|[がはもに](?:あ[るり]|[な無]い|ござ)|とな)/u;
 const verbalIntent = /(?:予定|計画|希望)(?:[をにと]?し(?:$|ま|な|た$|て(?!いる)|ている(?:$|段階|ところ|最中|ため))|する$|され|いたし)/u;
 const connective = /^(?:し|(?:し|され|でき)?て(?:おり)?)$/u;
-const statementEnd = /(?:です|でした|ます|ました|ません|ない|なかった|ある|する|なる|ている|える|できる|済み?|提供中|公開中|利用可能|対応|なしで?|不要で?)$/u;
+const statementEnd = /(?:です|でした|ます|ました|ません|ない|なかった|ある|する|なる|ている|える|できる|される|選べる|見られる|並ぶ|済み?|提供中|公開中|利用可能|対応|なしで?|不要で?)$/u;
 
 // Match a complete ending. A single し or て can also begin a denial, wish or request.
 // A finished predicate may modify a following noun, e.g. "通信するメモ帳".
@@ -89,32 +90,33 @@ const affirmative = [
   /^(?:する|される|できる|る|(?:し|され|でき)?(?:た|ている|ていて))(?=$|[\p{Script=Han}\p{Script=Katakana}A-Za-z])/u,
 ];
 
-// "登録する予定" describes a plan regardless of whether it exists or was cancelled.
-// Keep calendar data ("共有する予定を選ぶ") distinct from the feature's own plan.
-function describesPlan(text: string) {
-  if (/る(?:予定|計画)の|(?:予定|計画)を(?:立て|進め)/u.test(text)) return true;
+// A calendar entry can be a subject or an object. Require an operation on the
+// entry before excluding it, so that "予定を取り消した" still describes a plan.
+function nonAssertion(text: string, scope: "feature" | "continuation") {
+  if (uncertain.test(text) || request.test(text) || intent.test(text) ||
+      nominalIntent.test(text) || verbalIntent.test(text)) return true;
+  if (/(?:予定|計画)を(?:立て|進め)/u.test(text)) return true;
   for (const match of text.matchAll(planAfterAction)) {
     const rest = text.slice(match.index + match[0].length).trimStart();
     if (/^(?:管理|表|帳|アプリ|ツール)/u.test(rest)) continue;
-    if (rest.startsWith("を") && !action.test(text) && !nextFeature.test(text.slice(0, match.index))) continue;
+    const featurePlan = scope === "feature" || nextFeature.test(text.slice(0, match.index));
+    if (!featurePlan && calendarOperation.test(rest)) continue;
     return true;
   }
   return false;
-}
-
-function nonAssertion(text: string) {
-  return uncertain.test(text) || request.test(text) || intent.test(text) ||
-    describesPlan(text) || nominalIntent.test(text) || verbalIntent.test(text);
 }
 
 // "導入し、登録し、…する予定" shares one predicate. Stop at the first
 // independent assertion so that a later plan cannot invalidate an existing fact.
 function continuedDirection(ending: string, following: string[]) {
   let previous = ending;
-  for (const clause of following) {
+  for (let i = 0; i < following.length; i++) {
+    let clause = following[i];
     if (!/\p{L}/u.test(clause)) return "unknown";
     if (previous.endsWith("ており")) return "positive";
-    if (nonAssertion(clause)) return "unknown";
+    // "予定が、一覧に表示される" still has a single predicate.
+    if (/(?:予定|計画)[がはもを]$/u.test(clause) && following[i + 1]) clause += following[++i];
+    if (nonAssertion(clause, "continuation")) return "unknown";
     if (statementEnd.test(clause)) return "positive";
     previous = clause;
   }
@@ -140,7 +142,7 @@ function claimDirection(source: string, anchor: RegExp) {
   }
   const predicate = local.trimEnd().replace(/^(?:での|に|で|を|が|の)?[はも]?\s*/u, "");
   // An instruction about what to avoid is not evidence of the app's behavior.
-  if (nonAssertion(predicate)) return "unknown";
+  if (nonAssertion(predicate, "feature")) return "unknown";
   if (/(?:ないで|ないように?|せずに?)$/u.test(predicate) && request.test(following[0] ?? "")) return "unknown";
 
   // Read only the immediate action and its inflection. A later subject can have its own

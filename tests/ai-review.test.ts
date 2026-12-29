@@ -232,6 +232,36 @@ test("plan and preference nouns do not hide a current feature from the recheck",
   }
 });
 
+test("the operation on a calendar entry distinguishes it from a cancelled feature plan", () => {
+  const claim = { topic: "worker", sentence: 1 } as const;
+  for (const [ending, current] of [
+    ["共有する予定を一覧から選べます。", true],
+    ["共有する予定が一覧に表示されます。", true],
+    ["共有する予定はカレンダーから選べます。", true],
+    ["共有する予定が、一覧に表示される。", true],
+    ["登録する予定はカレンダーから選べる。", true],
+    ["共有する予定を一覧で見られます。", true],
+    ["共有する予定を一覧から選び、通知を設定できます。", true],
+    ["共有する予定の詳細を表示できます。", true],
+    ["参加する予定もカレンダーで確認できます。", true],
+    ["通知機能を追加する予定を取り消しました。", false],
+    ["オフラインでも使えるようにする計画を断念しました。", false],
+    ["通知機能を追加する予定は取り消されました。", false],
+    ["通知機能を追加する計画を延期しました。", false],
+    ["通知機能を追加する予定を、先週取り消しました。", false],
+    ["共有する予定を選択できるようにしたいです。", false],
+    ["共有する予定を表示できるようにする計画です。", false],
+  ] as const) {
+    const description = "Service Workerを登録し、" + ending;
+    const missing = findings({ ...sample, description }, [claim]);
+    assert.equal(missing.紹介文[0].所見, current ? "要確認" : "不明", description);
+    assert.deepEqual(missing.flags, current ? ["description"] : [], description);
+    const present = findings({ ...sample, description, diagnosis: withWorkerAndManifest }, [claim]);
+    assert.equal(present.紹介文[0].所見, current ? "関連する根拠あり" : "不明", description);
+    assert.deepEqual(present.flags, [], description);
+  }
+});
+
 test("a planned action never confirms a current feature, regardless of adverb placement", () => {
   for (const [topic, description] of [
     ["worker", "今のところService Workerを登録する予定はありません。"],
@@ -240,6 +270,7 @@ test("a planned action never confirms a current feature, regardless of adverb pl
     ["worker", "Service Workerを登録する予定になっています。"],
     ["worker", "Service Workerを登録する予定なし。"],
     ["worker", "Service Workerを登録する予定を取り消しました。"],
+    ["worker", "Service Workerを登録する予定が一覧に表示されます。"],
     ["worker", "Service Workerを登録する予定自体がありません。"],
     ["worker", "Service Workerを登録する予定がなく、オフラインには対応しません。"],
     ["manifest", "Web App Manifestを導入する計画も当面ありません。"],
@@ -264,6 +295,7 @@ test("a plan or wish expressed by the predicate still applies to the whole seque
     "同期する予定は今のところありません。", "通知を追加する計画がなく、時期も決まっていません。",
     "同期する予定なし。", "通知機能を追加する計画なので、来月公開します。",
     "通知機能の追加予定は現時点ではありません。",
+    "通知機能を追加する予定を取り消しました。", "オフラインでも使えるようにする計画を断念しました。",
     "旅行計画を編集できるようにしたいです。", "予定を保存できるようにしてください。",
   ]) {
     const description = "Web App Manifestを導入し、Service Workerを登録し、" + ending;
@@ -303,6 +335,8 @@ test("an established fact ends the scope of a shared predicate before a separate
   for (const [description, expected] of [
     ["Web App Manifestを導入しており、Service Workerは導入予定です。", ["要確認", "不明"]],
     ["Web App Manifestを導入しており、Service Workerを登録する予定は今のところありません。", ["要確認", "不明"]],
+    ["Web App Manifestを導入しており、Service Workerを登録し、通知を追加する計画を断念しました。", ["要確認", "不明"]],
+    ["Web App Manifestを導入し、Service Workerを登録し、共有する予定が一覧に表示されます。", ["要確認", "要確認"]],
     ["Web App Manifestを導入しており、Service Workerを登録し、同期できるようにしたいです。", ["要確認", "不明"]],
     ["Web App Manifestを導入し、Service Workerを登録しており、同期は今後の予定です。", ["要確認", "要確認"]],
     ["Web App Manifestを導入し、Service Workerを登録していますが、同期は未定です。", ["要確認", "要確認"]],
