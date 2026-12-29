@@ -75,6 +75,57 @@ test("details return to both whiteboards, with no search text in any URL or shar
   await expect(ui.names).toHaveText(["Excalidraw", "tldraw"]);
 });
 
+test("opening filters after returning keeps both whiteboards across forward and back", async ({ page }) => {
+  const ui = directory(page);
+  await page.goto("/");
+  await ui.search.fill("ホワイトボード");
+  await page.getByRole("link", { name: "Excalidrawの詳細" }).click();
+  await ui.back.click();
+  await expect(ui.search).toHaveValue("ホワイトボード");
+  await ui.button("絞り込み").click();
+
+  await page.goForward();
+  await expect(page).toHaveURL("/apps/excalidraw");
+  await page.goBack();
+  await expect(page).toHaveURL("/");
+  await expect(ui.search).toHaveValue("ホワイトボード");
+  await expect(ui.button("絞り込み")).toHaveAttribute("aria-expanded", "true");
+  await expect(ui.names).toHaveText(["Excalidraw", "tldraw"]);
+});
+
+test("the detail link restores the latest tab, query and filters after going forward", async ({ page }) => {
+  const ui = directory(page);
+  await page.goto("/#directory");
+  await ui.button("Excalidrawを保存").click();
+  await ui.button("tldrawを保存").click();
+  await ui.search.fill("ホワイトボード");
+  await page.getByRole("link", { name: "Excalidrawの詳細" }).click();
+  await page.waitForURL("/apps/excalidraw");
+  await page.goBack();
+  await expect(ui.search).toHaveValue("ホワイトボード");
+
+  await ui.saved.click();
+  await ui.search.fill("お絵描き");
+  await ui.button("絞り込み").click();
+  await ui.button("デザイン").click();
+  await ui.button("無料").click();
+  await ui.order.selectOption("score");
+  await ui.button("絞り込み").click();
+  await expect(ui.names).toHaveText(["Excalidraw"]);
+  await ui.button("無料を解除").click();
+  await expect(ui.names).toHaveCount(2);
+
+  await page.goForward();
+  await expect(page).toHaveURL("/apps/excalidraw");
+  await ui.back.click();
+  await expect(page).toHaveURL("/");
+  await expect(ui.saved).toHaveAttribute("aria-selected", "true");
+  await expect(ui.search).toHaveValue("お絵描き");
+  await expect(ui.button("デザインを解除")).toBeVisible();
+  await expect(ui.button("安全スコア順を解除")).toBeVisible();
+  await expect(ui.names).toHaveCount(2);
+});
+
 test("the saved tab, all filters and sorting survive return from details and a detail reload", async ({ page }) => {
   const ui = directory(page);
   await page.goto("/#directory");

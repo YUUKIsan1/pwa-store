@@ -5,7 +5,7 @@ import { ArrowRight, Bookmark, Check, Search, SearchX, SlidersHorizontal, X } fr
 import { apps, categories, featuredSlug, type App } from "@/data/apps";
 import { filterApps } from "@/lib/directory";
 import { AppCard } from "./app-card";
-import { currentResults, forgetResults, rememberResults, type DirectoryView } from "./directory-history";
+import { currentResults, forgetResults, rememberResults, updateResults, type DirectoryView } from "./directory-history";
 import { openDirectoryEvent } from "./directory-link";
 import { useBookmarks } from "./use-bookmarks";
 
@@ -38,7 +38,7 @@ export function Directory() {
   const removedIndex = useRef<number | null>(null);
 
   function update(changes: Partial<DirectoryView>) {
-    forgetResults();
+    updateResults(changes);
     setView((previous) => ({ ...previous, ...changes }));
   }
 
@@ -74,7 +74,7 @@ export function Directory() {
 
   function selectTab(next: DirectoryView["tab"], reset = false) {
     if (next !== "すべて" && window.location.hash === "#directory") {
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
     }
     update({
       ...(next === "おすすめ" || reset ? defaults : {}),
