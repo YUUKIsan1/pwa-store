@@ -4,9 +4,11 @@ import { useRef, useState } from "react";
 import { ClipboardCopy, FileCheck2 } from "lucide-react";
 import { isCode, reasons, stateLabels, type Application, type Receipt } from "@/lib/application";
 
+type IntakeFailure = { kind: "rejected" | "temporary" | "unknown"; message: string };
+
 export function useIntake() {
   const [result, setResult] = useState<Receipt>();
-  const [failure, setFailure] = useState("");
+  const [failure, setFailure] = useState<IntakeFailure>();
   const [sending, setSending] = useState(false);
   const busy = useRef(false);
 
@@ -15,27 +17,39 @@ export function useIntake() {
     busy.current = true;
     setSending(true);
     setResult(undefined);
-    setFailure("");
+    setFailure(undefined);
     try {
       const response = await fetch("/api/submissions", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code, application }), signal: AbortSignal.timeout(20000),
       });
-      const data = await response.json();
-      if (!response.ok) setFailure(data.error || "受付状況を確認できませんでした。");
-      else if (data && Object.hasOwn(stateLabels, data.status)) {
-        setResult(data);
-        return true;
-      } else throw new Error();
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        const temporary = response.status === 429 || (response.status === 503 && data?.accepted === false);
+        // A rate-limited retry cannot resolve an earlier timeout for the same code.
+        const unknown = temporary ? failure?.kind === "unknown" : response.status >= 500 || response.status === 408;
+        setFailure({
+          kind: unknown ? "unknown" : temporary ? "temporary" : "rejected",
+          message: data?.error || "受付状況を確認できませんでした。",
+        });
+        return;
+      }
+      if (!data || !Object.hasOwn(stateLabels, data.status)) throw new Error();
+      setResult(data);
+      return true;
     } catch {
-      setFailure("通信が途切れました。受付コードで状況を確認するか、このまま再試行してください。");
+      setFailure({
+        kind: "unknown",
+        message: application ? "通信が途切れました。受付コードで状況を確認するか、このまま再試行してください。"
+          : "通信が途切れました。もう一度照会してください。",
+      });
     } finally {
       busy.current = false;
       setSending(false);
     }
   }
 
-  return { result, failure, sending, send, clear: () => { setFailure(""); setResult(undefined); } };
+  return { result, failure, sending, send, clear: () => { setFailure(undefined); setResult(undefined); } };
 }
 
 export function ReceiptView({ result, code }: { result: Receipt; code?: string }) {
@@ -50,6 +64,9 @@ export function ReceiptView({ result, code }: { result: Receipt; code?: string }
           ? "審査が完了しました。公開作業は運営が別途行います。"
           : result.status === "checking" ? "再診断中です。時間をおいて状況をご確認ください。"
             : "運営が内容を確認します。掲載はまだ確定していません。"}
+        {result.status === "held" && result.reason !== "ownership" && result.reason !== "manual" && (
+          <>運営が再確認します。再申請せず、受付コードで状況をご確認ください。</>
+        )}
       </p>
       {result.proof && (
         <div className="space-y-2 rounded-xl bg-mist p-4 wrap-anywhere">
@@ -99,7 +116,7 @@ export function Lookup() {
       </label>
       <p className="-mt-3 text-xs leading-5 text-muted">受付から30日間、進捗と保留理由を確認できます。</p>
       <button type="submit" className="primary" disabled={!isCode(code) || sending}>{sending ? "照会中…" : "状況を確認する"}</button>
-      {failure && <p role="alert" className="text-red-800">{failure}</p>}
+      {failure && <p role="alert" className="text-red-800">{failure.message}</p>}
       {result && <ReceiptView result={result} />}
     </form>
   );

@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { matchesReport, publicUrl } from "../src/lib/submission";
 import { listingError, parseApplication, urlKey } from "../src/lib/application";
 import { handleApplication } from "../src/lib/intake";
+import { CheckError } from "../src/lib/network";
 import { score } from "../src/lib/score";
 
 const fields = {
@@ -50,5 +51,16 @@ test("reject malformed and cross-site requests, and never expose a database exce
   const failed = await post({ code, application: fields });
   assert.equal(failed.status, 503);
   assert.match(failed.headers.get("cache-control")!, /no-store/);
-  assert.doesNotMatch(await failed.text(), /PRIVATE|Notes|example\.com/);
+  const body = await failed.json();
+  assert.equal(body.accepted, undefined);
+  assert.doesNotMatch(JSON.stringify(body), /PRIVATE|Notes|example\.com/);
+});
+
+test("a paused inbox explicitly reports that it did not accept the application", async () => {
+  const response = await handleApplication(new Request("https://store.test/api/submissions", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code: randomUUID(), application: fields }),
+  }), () => { throw new CheckError(503, "受付停止中"); });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "受付停止中", accepted: false });
 });

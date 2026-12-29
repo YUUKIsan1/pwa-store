@@ -85,7 +85,9 @@ export function SubmitForm({ paused }: { paused: boolean }) {
       ) : confirm ? (
         <section className="surface space-y-5 p-5 text-sm leading-6 sm:p-7" aria-label="提出前の確認">
           <h2 className="flex items-center gap-2 text-lg font-bold"><CheckCircle2 className="text-brand" size={22} />申請内容の確認</h2>
-          <p role="status">申請はまだ送信されていません。送信するとサーバーで再診断し、運営の確認待ちまたは保留になります。</p>
+          {!sending && !failure && (
+            <p role="status">申請はまだ送信されていません。送信するとサーバーで再診断し、運営の確認待ちまたは保留になります。</p>
+          )}
           <dl className="divide-y divide-line border-y border-line">
             {[
               ["申請の種類", change ? "掲載情報の変更" : "新しいアプリの推薦"],
@@ -111,8 +113,10 @@ export function SubmitForm({ paused }: { paused: boolean }) {
           </div>
           {failure && (
             <div role="alert" className="space-y-2 text-red-800">
-              <p>{failure}</p>
-              <p className="text-ink">照会用の受付コード <code className="block wrap-anywhere select-all">{code}</code></p>
+              <p>{failure.message}</p>
+              {failure.kind === "unknown" && (
+                <p className="text-ink">照会用の受付コード <code className="block wrap-anywhere select-all">{code}</code></p>
+              )}
             </div>
           )}
           <div className="flex flex-wrap-reverse gap-3">
@@ -120,15 +124,17 @@ export function SubmitForm({ paused }: { paused: boolean }) {
               disabled={sending} onClick={() => { edit({}); showStep(); }}>
               <ArrowLeft size={16} aria-hidden /> 入力内容を修正
             </button>
-            <button type="button" className="primary min-w-44 flex-1" disabled={sending || paused}
-              onClick={async () => {
-                const token = code || crypto.randomUUID();
-                setCode(token);
-                if (await send(token, fields)) showStep();
-              }}>
-              {paused ? "受付準備中" : sending ? "送信中…" : failure ? "同じ内容で再試行" : "申請を送信する"}
-              <ArrowRight size={18} aria-hidden />
-            </button>
+            {failure?.kind !== "rejected" && (
+              <button type="button" className="primary min-w-44 flex-1" disabled={sending || paused}
+                onClick={async () => {
+                  const token = code || crypto.randomUUID();
+                  setCode(token);
+                  if (await send(token, fields)) showStep();
+                }}>
+                {paused ? "受付準備中" : sending ? "送信中…" : failure ? "同じ内容で再試行" : "申請を送信する"}
+                <ArrowRight size={18} aria-hidden />
+              </button>
+            )}
           </div>
         </section>
       ) : (

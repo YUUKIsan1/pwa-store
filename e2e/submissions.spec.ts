@@ -51,6 +51,8 @@ test("diagnosed path, preview and same-code retry stay inside the store", async 
   expect(requests).toHaveLength(0);
   await page.getByRole("button", { name: "申請を送信する" }).click();
   await expect(confirm.getByRole("alert")).toContainText("通信が途切れました");
+  await expect(confirm.getByRole("alert").locator("code")).toHaveText(requests[0].code);
+  await expect(confirm).not.toContainText("まだ送信されていません");
   await page.getByRole("button", { name: "同じ内容で再試行" }).click();
   await expect(page.getByRole("heading", { name: "受付済み" })).toBeVisible();
   expect(requests).toHaveLength(2);
@@ -69,6 +71,70 @@ test("diagnosed path, preview and same-code retry stay inside the store", async 
   expect(page.url()).not.toContain(code);
   expect(external).toEqual([]);
   expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain(code);
+});
+
+for (const [status, message] of [
+  [409, "同じURLの申請があります。"],
+  [429, "利用上限に達しました。"],
+  [503, "現在、申請の受付と照会を停止しています。"],
+] as const) {
+  test(`a ${status} rejection does not present an unregistered lookup code`, async ({ page }) => {
+    await interceptChecks(page);
+    const codes: string[] = [];
+    await page.route("**/api/submissions", (route) => {
+      codes.push(route.request().postDataJSON().code);
+      if (codes.length === 1) return route.fulfill({ status, json: { error: message, accepted: false } });
+      return route.fulfill({ json: { status: "received", reason: null } });
+    });
+    await page.goto("/submit");
+    await page.getByLabel("アプリのURL").fill(url);
+    await fillDetails(page);
+    await page.getByRole("button", { name: "申請を送信する" }).click();
+    const confirm = page.getByRole("region", { name: "提出前の確認" });
+    await expect(confirm.getByRole("alert")).toContainText(message);
+    await expect(confirm).not.toContainText(codes[0]);
+    await expect(confirm).not.toContainText("照会用の受付コード");
+    if (status === 409) {
+      await expect(confirm.getByRole("button", { name: "同じ内容で再試行" })).toHaveCount(0);
+      await confirm.getByRole("button", { name: "入力内容を修正" }).click();
+      await expect(page.getByLabel("アプリのURL")).toHaveValue(url);
+    } else {
+      await confirm.getByRole("button", { name: "同じ内容で再試行" }).click();
+      await expect(page.getByRole("heading", { name: "受付済み" })).toBeVisible();
+      expect(codes).toEqual([codes[0], codes[0]]);
+    }
+  });
+}
+
+test("an uncertain submission can be retried, and a diagnostic hold waits for staff", async ({ page }) => {
+  await interceptChecks(page);
+  const codes: string[] = [];
+  await page.route("**/api/submissions", (route) => {
+    codes.push(route.request().postDataJSON().code);
+    if (codes.length === 1) return route.fulfill({ status: 503, json: { error: "受付状況を確認できません。" } });
+    if (codes.length === 2) return route.fulfill({ status: 429, json: { error: "利用上限に達しました。" } });
+    return route.fulfill({ json: { status: "held", reason: "unavailable" } });
+  });
+  await page.goto("/submit");
+  await page.getByLabel("アプリのURL").fill(url);
+  await fillDetails(page);
+  await page.getByRole("button", { name: "申請を送信する" }).click();
+  const alert = page.getByRole("region", { name: "提出前の確認" }).getByRole("alert");
+  await expect(alert).toContainText("受付状況を確認できません");
+  await expect(alert.locator("code")).toHaveText(codes[0]);
+  await page.getByRole("button", { name: "同じ内容で再試行" }).click();
+  await expect(alert).toContainText("利用上限に達しました");
+  await expect(alert.locator("code")).toHaveText(codes[0]);
+  await page.getByRole("button", { name: "同じ内容で再試行" }).click();
+  const result = page.getByRole("region", { name: "申請の状況" });
+  await expect(result).toContainText("保留");
+  await expect(result).toContainText(/運営.*再確認/);
+  await expect(result).not.toContainText("再試行");
+  await page.getByRole("button", { name: "受付状況を確認" }).click();
+  await page.getByLabel("受付コード").fill(codes[0]);
+  await page.getByRole("button", { name: "状況を確認する" }).click();
+  await expect(result).toContainText(/運営.*再確認/);
+  expect(codes).toEqual([codes[0], codes[0], codes[0], codes[0]]);
 });
 
 test("listed apps require the change route and show only the separate domain proof", async ({ page }) => {
