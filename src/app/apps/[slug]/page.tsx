@@ -13,7 +13,7 @@ import { checkedDate, lastCheck } from "@/lib/directory";
 import type { Key, Report } from "@/lib/score";
 import { Guide } from "@/components/guide";
 import { Result, shareUrls } from "@/components/result";
-import { BadgeEmbed } from "@/components/share-badge";
+import { BadgeEmbed, DiagnosisAnchor } from "@/components/share-badge";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -177,9 +177,9 @@ export default async function AppDetails(props: Props) {
           <span className="ml-auto text-xs font-medium text-muted">参考 {report.score} / 100点</span>
           <ChevronDown size={18} aria-hidden className="group-open/tech:rotate-180" />
         </summary>
-        <div className="pb-6">
+        <DiagnosisAnchor>
           <Result report={report} share={shareUrls(app.url)} />
-        </div>
+        </DiagnosisAnchor>
       </details>
       <details className="group border-y border-line">
         <summary className="flex min-h-16 items-center justify-between gap-2 text-sm font-bold sm:text-base">

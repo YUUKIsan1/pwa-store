@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, BadgeCheck, Check, Copy, Link2 } from "lucide-react";
 import type { App } from "@/data/apps";
 
@@ -140,9 +140,28 @@ function Snippet({ format, code }: { format: string; code: string }) {
   );
 }
 
+const diagnosisId = "diagnosis";
+
+function revealDiagnosis() {
+  const details = document.getElementById(diagnosisId)?.closest("details");
+  if (!details) return;
+  details.open = true;
+  details.querySelector("summary")?.focus({ preventScroll: true });
+  details.scrollIntoView();
+}
+
+export function DiagnosisAnchor({ children }: { children: ReactNode }) {
+  // クライアント遷移や履歴の復元時にも、バッジのリンク先を展開する。
+  useLayoutEffect(() => {
+    if (window.location.hash === `#${diagnosisId}`) revealDiagnosis();
+  }, []);
+
+  return <div id={diagnosisId} className="scroll-mt-16 pb-6">{children}</div>;
+}
+
 export function BadgeEmbed({ app, guide = false }: { app: App; guide?: boolean }) {
   const origin = useOrigin();
-  const detail = `/apps/${app.slug}`;
+  const detail = `/apps/${app.slug}#${diagnosisId}`;
   const image = `/api/badge/${app.slug}`;
   const markdown = `[![PWA Store Verified](${origin}${image})](${origin}${detail})`;
   const html = `<a href="${origin}${detail}"><img src="${origin}${image}" alt="PWA Store Verified" width="264" height="60"></a>`;
@@ -159,7 +178,17 @@ export function BadgeEmbed({ app, guide = false }: { app: App; guide?: boolean }
           backgroundSize: "13px 13px",
         }}
       >
-        <Link href={detail} className="rounded-xl shadow-lg shadow-blue-950/10">
+        <Link
+          href={detail}
+          className="rounded-xl shadow-lg shadow-blue-950/10"
+          onNavigate={(event) => {
+            if (guide) return;
+            // 詳細内では履歴を増やさず、検索した一覧へ一度で戻れるようにする。
+            event.preventDefault();
+            window.history.replaceState(window.history.state, "", `#${diagnosisId}`);
+            revealDiagnosis();
+          }}
+        >
           <Image
             src={image}
             alt={`${app.name} の安全バッジと診断結果`}
