@@ -72,9 +72,9 @@ const negativeExperience = /^(?:した|された|できた|た|する|る)?(?:�
 const uncertain = /未定|未確認|不明|検討|わけ(?:では|じゃ)|ないこと[はも]|なくても|とは限ら|とは言え|かどうか|かもしれ|場合|について|\?/u;
 const request = /ください|下さい|お願い|おねがい|[てで](?:ほしい|欲しい|いただきたい|いただければ|いただけると)|(?:ません|ないです|ます)か$/u;
 const intent = /たい(?:です|と|な|の|$)|たく(?:て|思|考)|つもり|ようと(?:思|考)|目指[しす]/u;
+const planAfterAction = /(?:する|される|できる|使う|使える|(?:し|され|でき|使わ)ない|(?:対応|導入|実装|登録|追加|公開|提供)の?)\s*(?:予定|計画)/gu;
 // Match the predicate ("計画です", "希望しています"), leaving objects like "旅行計画を"
 // and modifiers like "希望の日時" or "希望した時間" for the clause's own verb.
-const plannedAction = /(?:る|対応|導入|実装|登録|追加|公開|提供)(?:予定|計画)の|(?:予定|計画)を(?:立て|進め)/u;
 const nominalIntent = /(?:予定|計画|希望)(?:$|だ|で(?!き)|中|段階|[がはもに](?:あ[るり]|[な無]い|ござ)|とな)/u;
 const verbalIntent = /(?:予定|計画|希望)(?:[をにと]?し(?:$|ま|な|た$|て(?!いる)|ている(?:$|段階|ところ|最中|ため))|する$|され|いたし)/u;
 const connective = /^(?:し|(?:し|され|でき)?て(?:おり)?)$/u;
@@ -89,9 +89,22 @@ const affirmative = [
   /^(?:する|される|できる|る|(?:し|され|でき)?(?:た|ている|ていて))(?=$|[\p{Script=Han}\p{Script=Katakana}A-Za-z])/u,
 ];
 
+// "登録する予定" describes a plan regardless of whether it exists or was cancelled.
+// Keep calendar data ("共有する予定を選ぶ") distinct from the feature's own plan.
+function describesPlan(text: string) {
+  if (/る(?:予定|計画)の|(?:予定|計画)を(?:立て|進め)/u.test(text)) return true;
+  for (const match of text.matchAll(planAfterAction)) {
+    const rest = text.slice(match.index + match[0].length).trimStart();
+    if (/^(?:管理|表|帳|アプリ|ツール)/u.test(rest)) continue;
+    if (rest.startsWith("を") && !action.test(text) && !nextFeature.test(text.slice(0, match.index))) continue;
+    return true;
+  }
+  return false;
+}
+
 function nonAssertion(text: string) {
   return uncertain.test(text) || request.test(text) || intent.test(text) ||
-    plannedAction.test(text) || nominalIntent.test(text) || verbalIntent.test(text);
+    describesPlan(text) || nominalIntent.test(text) || verbalIntent.test(text);
 }
 
 // "導入し、登録し、…する予定" shares one predicate. Stop at the first

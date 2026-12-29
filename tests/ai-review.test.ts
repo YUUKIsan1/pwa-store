@@ -13,6 +13,12 @@ const sample = {
   },
 } satisfies Evidence;
 
+const featureScore = score(["https", "worker", "manifest"]);
+const withWorkerAndManifest = {
+  ...sample.diagnosis, score: featureScore.score,
+  missing: featureScore.items.filter((item) => !item.passed).map((item) => item.label),
+};
+
 const tags = { models: [{ name: policy.model, digest: policy.digest, details: { format: "gguf" } }] };
 const output = (value: unknown) => ({
   model: policy.model, done: true, done_reason: "stop", prompt_eval_count: 123, eval_count: 12,
@@ -155,6 +161,7 @@ test("complete affirmative forms still match their own feature", () => {
   for (const description of [
     "HTTPSを使っています。", "HTTPSを使ってます。", "HTTPSには対応しています。",
     "HTTPSには対応しております。", "HTTPSで通信します。", "HTTPSで通信するメモ帳です。",
+    "HTTPSで通信する予定管理アプリです。",
   ]) {
     const report = findings({ ...sample, description }, [{ topic: "https", sentence: 1 }]);
     assert.equal(report.紹介文[0].所見, "関連する根拠あり", description);
@@ -205,11 +212,6 @@ test("a wish applies to the actions leading up to it", () => {
 });
 
 test("plan and preference nouns do not hide a current feature from the recheck", () => {
-  const passed = score(["https", "worker"]);
-  const detected = {
-    ...sample.diagnosis, score: passed.score,
-    missing: passed.items.filter((item) => !item.passed).map((item) => item.label),
-  };
   const claim = { topic: "worker", sentence: 1 } as const;
   for (const ending of [
     "旅行計画をオフラインで編集できます。", "旅行日程をオフラインで編集できます。",
@@ -218,14 +220,36 @@ test("plan and preference nouns do not hide a current feature from the recheck",
     "利用者が希望した時間に通知します。", "カレンダーにある予定を表示できます。",
     "旅行計画の共有ができます。", "予定の一覧をオフラインでも確認できます。",
     "利用者が希望している条件で検索できます。", "予定にあわせて通知します。",
+    "共有する予定を選べます。", "カレンダーにある予定が表示されます。",
   ]) {
     const description = "Service Workerを登録し、" + ending;
     const missing = findings({ ...sample, description }, [claim]);
     assert.equal(missing.紹介文[0].所見, "要確認", description);
     assert.deepEqual(missing.flags, ["description"], description);
-    const present = findings({ ...sample, description, diagnosis: detected }, [claim]);
+    const present = findings({ ...sample, description, diagnosis: withWorkerAndManifest }, [claim]);
     assert.equal(present.紹介文[0].所見, "関連する根拠あり", description);
     assert.deepEqual(present.flags, [], description);
+  }
+});
+
+test("a planned action never confirms a current feature, regardless of adverb placement", () => {
+  for (const [topic, description] of [
+    ["worker", "今のところService Workerを登録する予定はありません。"],
+    ["worker", "Service Workerを登録する予定は今のところありません。"],
+    ["manifest", "Web App Manifestを導入する予定は現時点ではありません。"],
+    ["worker", "Service Workerを登録する予定になっています。"],
+    ["worker", "Service Workerを登録する予定なし。"],
+    ["worker", "Service Workerを登録する予定を取り消しました。"],
+    ["worker", "Service Workerを登録する予定自体がありません。"],
+    ["worker", "Service Workerを登録する予定がなく、オフラインには対応しません。"],
+    ["manifest", "Web App Manifestを導入する計画も当面ありません。"],
+    ["worker", "Service Workerを登録しない予定になっています。"],
+  ] as const) {
+    for (const diagnosis of [sample.diagnosis, withWorkerAndManifest]) {
+      const report = findings({ ...sample, diagnosis, description }, [{ topic, sentence: 1 }]);
+      assert.equal(report.紹介文[0].所見, "不明", description);
+      assert.deepEqual(report.flags, [], description);
+    }
   }
 });
 
@@ -237,6 +261,9 @@ test("a plan or wish expressed by the predicate still applies to the whole seque
     "同期機能を追加予定で、リリースは来月です。", "オフライン対応予定のアプリです。",
     "通知機能の追加を希望いたします。", "オフライン対応の予定はありません。",
     "同期機能の追加を計画している段階です。",
+    "同期する予定は今のところありません。", "通知を追加する計画がなく、時期も決まっていません。",
+    "同期する予定なし。", "通知機能を追加する計画なので、来月公開します。",
+    "通知機能の追加予定は現時点ではありません。",
     "旅行計画を編集できるようにしたいです。", "予定を保存できるようにしてください。",
   ]) {
     const description = "Web App Manifestを導入し、Service Workerを登録し、" + ending;
@@ -275,6 +302,7 @@ test("an established fact ends the scope of a shared predicate before a separate
   const claims = [{ topic: "manifest", sentence: 1 }, { topic: "worker", sentence: 1 }] as const;
   for (const [description, expected] of [
     ["Web App Manifestを導入しており、Service Workerは導入予定です。", ["要確認", "不明"]],
+    ["Web App Manifestを導入しており、Service Workerを登録する予定は今のところありません。", ["要確認", "不明"]],
     ["Web App Manifestを導入しており、Service Workerを登録し、同期できるようにしたいです。", ["要確認", "不明"]],
     ["Web App Manifestを導入し、Service Workerを登録しており、同期は今後の予定です。", ["要確認", "要確認"]],
     ["Web App Manifestを導入し、Service Workerを登録していますが、同期は未定です。", ["要確認", "要確認"]],
