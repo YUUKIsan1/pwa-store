@@ -2,11 +2,19 @@ import Link from "next/link";
 import { ChevronRight, ShieldCheck } from "lucide-react";
 import { listingStatus } from "@/lib/listing-status";
 import { ListingNotice } from "@/components/listing-notice";
+import { ListingHistory } from "@/components/listing-history";
 import { Directory } from "@/components/directory";
 
 export default async function Home() {
-  const { guarded, paused, unavailable } = await listingStatus();
-  if (unavailable) return <ListingNotice unavailable={unavailable} />;
+  const status = await listingStatus();
+  return (
+    <ListingHistory status={status}>
+      {status.unavailable ? <ListingNotice unavailable /> : <Storefront paused={status.paused} guarded={status.guarded} />}
+    </ListingHistory>
+  );
+}
+
+function Storefront({ paused, guarded }: { paused: string[]; guarded: boolean }) {
   return (
     <div className="wrap">
       <Directory paused={paused} guarded={guarded} />

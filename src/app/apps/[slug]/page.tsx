@@ -6,6 +6,7 @@ import { ArrowUpRight, ChevronDown, Flag, Globe, MonitorCheck, ScanSearch } from
 import { apps, type App } from "@/data/apps";
 import { listingStatus } from "@/lib/listing-status";
 import { ListingNotice } from "@/components/listing-notice";
+import { ListingHistory } from "@/components/listing-history";
 import { nextStep, observations } from "@/data/app-details";
 import { verifiedUsage } from "@/data/usage";
 import { AppActions } from "@/components/app-actions";
@@ -120,7 +121,16 @@ function CheckSummary({ report }: { report: Report }) {
 export default async function AppDetails(props: Props) {
   const app = await lookup(props);
   const status = await listingStatus();
-  if (status.paused.includes(app.slug)) return <ListingNotice unavailable={status.unavailable} />;
+  return (
+    <ListingHistory status={status}>
+      {status.paused.includes(app.slug)
+        ? <ListingNotice unavailable={status.unavailable} />
+        : <PublishedApp app={app} guarded={status.guarded} />}
+    </ListingHistory>
+  );
+}
+
+function PublishedApp({ app, guarded }: { app: App; guarded: boolean }) {
   const report = lastCheck(app);
   const observation = observations[app.slug];
   return (
@@ -154,7 +164,7 @@ export default async function AppDetails(props: Props) {
           </div>
           <p className="mt-5 text-xl font-bold tracking-tight sm:mt-7 sm:text-2xl">{app.tagline}</p>
           <p className="mt-2 mb-5 text-sm leading-6 text-muted sm:mb-6 sm:text-base sm:leading-7">{app.description}</p>
-          <AppActions slug={app.slug} name={app.name} url={status.guarded ? `/open/${app.slug}` : app.url} tagline={app.tagline} />
+          <AppActions slug={app.slug} name={app.name} url={guarded ? `/open/${app.slug}` : app.url} tagline={app.tagline} />
           <Usage slug={app.slug} />
         </div>
         <AppPreview key={app.slug} slug={app.slug} name={app.name} screen={observation?.screen}

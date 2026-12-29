@@ -29,6 +29,21 @@ export function currentResults(): DirectoryView | undefined {
   return window.history.state?.storeResults;
 }
 
+// A router refresh can replace the current history entry. Keep only our own fields
+// and merge them into the new entry without restoring any of the router's old state.
+export function preserveDirectoryHistory() {
+  const { href } = window.location;
+  const { storeResults, storeFromResults } = window.history.state ?? {};
+  if (!storeResults && !storeFromResults) return;
+  return () => {
+    if (window.location.href !== href) return;
+    const state = { ...window.history.state };
+    if (storeResults) state.storeResults ??= storeResults;
+    if (storeFromResults) state.storeFromResults ??= storeFromResults;
+    window.history.replaceState(state, "");
+  };
+}
+
 // 復元後の変更は同じ履歴に上書きし、詳細へ「進む」経路を残す。
 export function updateResults(changes: Partial<DirectoryView>) {
   const previous = currentResults();

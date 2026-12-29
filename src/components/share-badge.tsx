@@ -163,8 +163,10 @@ export function BadgeEmbed({ app, guide = false }: { app: App; guide?: boolean }
   const origin = useOrigin();
   const detail = `/apps/${app.slug}#${diagnosisId}`;
   const image = `/api/badge/${app.slug}`;
-  const markdown = `[![PWA Store Verified](${origin}${image})](${origin}${detail})`;
-  const html = `<a href="${origin}${detail}"><img src="${origin}${image}" alt="PWA Store Verified" width="264" height="60"></a>`;
+  // Embedded alt text stays on the host page even when the SVG changes.
+  const alt = "PWA Storeで掲載状況を確認";
+  const markdown = `[![${alt}](${origin}${image})](${origin}${detail})`;
+  const html = `<a href="${origin}${detail}"><img src="${origin}${image}" alt="${alt}" width="264" height="60"></a>`;
   return (
     <section className="surface min-w-0 p-5 sm:p-6" aria-label="安全バッジの埋め込み">
       <div className="flex items-center gap-2">
@@ -203,6 +205,9 @@ export function BadgeEmbed({ app, guide = false }: { app: App; guide?: boolean }
         <Snippet format="Markdown" code={origin ? markdown : ""} />
         <Snippet format="HTML" code={origin ? html : ""} />
       </div>
+      <p className="mt-3 text-xs leading-5 text-muted">
+        以前のコードで代替テキストが「PWA Store Verified」の場合は、掲載停止後も誤って読み上げられないよう、上のコードに貼り替えてください。
+      </p>
       <Link
         href={guide ? detail : `/badges?app=${app.slug}`}
         className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-brand hover:underline"

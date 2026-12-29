@@ -35,20 +35,22 @@ export async function recordHealth(
   }));
   return db<Health[]>`
     insert into listing.health as h
-      (slug, url, run_id, observed_at, last_success, problem, since, failures, reports)
-    select slug, url, ${runId}, now(), success, problem,
-           case when problem is not null then now() end,
-           case when problem is null then 0 else 1 end, reports
+      (slug, url, failure_runs, observed_at, last_success, problem, since, reports)
+    select slug, url, case when problem is null then '{}'::text[] else array[${runId}::text] end,
+           now(), success, problem, case when problem is not null then now() end, reports
     from jsonb_to_recordset(${db.json(data)}::jsonb) as t(
       slug text, url text, problem text, success timestamptz, reports integer)
     on conflict (slug) do update set
-      url = excluded.url, run_id = excluded.run_id, observed_at = excluded.observed_at,
+      url = excluded.url, observed_at = excluded.observed_at,
       last_success = case when h.url = excluded.url then greatest(h.last_success, excluded.last_success)
                           else excluded.last_success end,
       problem = excluded.problem, reports = excluded.reports,
       since = case when h.url = excluded.url and h.problem = excluded.problem then h.since else excluded.since end,
-      failures = case when h.url = excluded.url and h.problem = excluded.problem
-                      then h.failures + (h.run_id <> excluded.run_id)::int else excluded.failures end
+      failure_runs = case
+        when h.url <> excluded.url or h.problem is distinct from excluded.problem then excluded.failure_runs
+        when h.failure_runs @> excluded.failure_runs then h.failure_runs
+        else h.failure_runs || excluded.failure_runs
+      end
     returning slug, last_success, failures`;
 }
 

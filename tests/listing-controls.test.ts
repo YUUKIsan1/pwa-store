@@ -108,6 +108,23 @@ test("private listing review, read-only store and independent weekly monitor", {
     assert.deepEqual(await readPaused(reader), []);
   });
 
+  await t.test("only distinct runs in the current failure streak count, even after intervening runs", async () => {
+    const check = async (id: string, problem: string | null, url: string = app.url) => {
+      const [row] = await recordHealth(monitor, id, [
+        { slug: "test-streak", url, problem, lastSuccess: null },
+      ], new Map());
+      return row.failures;
+    };
+    assert.equal(await check("100", "到達不能"), 1);
+    assert.equal(await check("101", "到達不能"), 2);
+    assert.equal(await check("100", "到達不能"), 2);
+    assert.equal(await check("102", "到達不能"), 3);
+    assert.equal(await check("103", "取得拒否"), 1);
+    assert.equal(await check("104", "取得拒否", "https://other.test/"), 1);
+    assert.equal(await check("105", null), 0);
+    assert.equal(await check("106", "到達不能"), 1);
+  });
+
   await t.test("confirmation is required; competing operators cannot overwrite each other", async () => {
     assert.match(await decideListing(operator, app, 0, "pause", "safety", no), /取り消し/);
     assert.match(await decideListing(operator, app, 0, "pause", "NOT_PUBLIC", yes), /理由/);

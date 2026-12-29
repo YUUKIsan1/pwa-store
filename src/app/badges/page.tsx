@@ -4,6 +4,7 @@ import { ArrowLeft, CheckCircle2, CodeXml } from "lucide-react";
 import { BadgeEmbed } from "@/components/share-badge";
 import { listingStatus } from "@/lib/listing-status";
 import { ListingNotice } from "@/components/listing-notice";
+import { ListingHistory } from "@/components/listing-history";
 import { apps } from "@/data/apps";
 import checks from "@/data/checks.json";
 import { checkedDate } from "@/lib/checked-date";
@@ -20,8 +21,18 @@ export default async function BadgesPage({
   searchParams: Promise<{ app?: string | string[] }>;
 }) {
   const { app } = await searchParams;
-  const { unavailable, paused } = await listingStatus();
-  if (unavailable || (typeof app === "string" && paused.includes(app))) return <ListingNotice unavailable={unavailable} />;
+  const status = await listingStatus();
+  const stopped = typeof app === "string" && status.paused.includes(app);
+  return (
+    <ListingHistory status={status}>
+      {status.unavailable || stopped
+        ? <ListingNotice unavailable={status.unavailable} />
+        : <BadgeGuide app={app} paused={status.paused} />}
+    </ListingHistory>
+  );
+}
+
+function BadgeGuide({ app, paused }: { app?: string | string[]; paused: string[] }) {
   const available = apps.filter(({ slug }) => !paused.includes(slug) && Object.hasOwn(checks, slug) && checks[slug]);
   const selected = available.find(({ slug }) => slug === app) ?? available[0];
 

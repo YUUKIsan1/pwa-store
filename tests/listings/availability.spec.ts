@@ -6,28 +6,112 @@ import { connect } from "../../src/lib/intake-db";
 
 test.use({ serviceWorkers: "block" });
 
-test("a live suspension protects old launch links, deep links, OG and badges until reviewed restoration", async ({
-  page, request,
-}) => {
+const app = apps.find(({ slug }) => slug === "squoosh")!;
+const badge = "/api/badge/squoosh";
+const detail = "/apps/squoosh";
+const launch = "/open/squoosh";
+
+async function withOperator(run: (control: (action: "pause" | "restore") => Promise<void>) => Promise<void>) {
   const url = new URL(process.env.LISTINGS_TEST_URL!);
   expect(url.hostname).toBe("127.0.0.1");
   expect(url.pathname).toBe("/pwa_test");
   const operator = connect(url.href);
-  const app = apps.find(({ slug }) => slug === "squoosh")!;
-  const approve = async () => true;
-  const badge = "/api/badge/squoosh";
-  const detail = "/apps/squoosh";
-  const launch = "/open/squoosh";
-  const destination = () => request.get(launch + "?url=https://other.test", { maxRedirects: 0 });
-  const control = async (action: "pause" | "restore", version: number) =>
-    decideListing(operator, app, version, action, action === "pause" ? "safety" : "resolved", approve, async () => {
-      const [clock] = await operator`select clock_timestamp() as now`;
-      return { ...lastCheck(app), checkedAt: clock.now.toISOString() };
-    });
   try {
     await operator`set role pwa_listing_operator`;
     const [prior] = await operator`select max(version) as version from listing.decisions where slug = ${app.slug}`;
-    const version = prior.version ?? 0;
+    let version = prior.version ?? 0;
+    let paused = false;
+    const control = async (action: "pause" | "restore") => {
+      const reason = action === "pause" ? "safety" : "resolved";
+      const result = await decideListing(operator, app, version, action, reason, async () => true, async () => {
+        const [clock] = await operator`select clock_timestamp() as now`;
+        return { ...lastCheck(app), checkedAt: clock.now.toISOString() };
+      });
+      expect(result).toBe(action === "pause" ? "公開を停止しました。" : "掲載を復旧しました。");
+      paused = action === "pause";
+      version++;
+    };
+    try {
+      await run(control);
+    } finally {
+      if (paused) await control("restore");
+    }
+  } finally {
+    await operator.end();
+  }
+}
+
+test("history restores filters and bookmarks but rechecks the listing before displaying it", async ({ page }) => {
+  await withOperator(async (control) => {
+    await page.goto("/");
+    const initial = await page.evaluate(() => performance.timeOrigin);
+    await page.getByRole("button", { name: "Squooshを保存" }).click();
+    const term = "写真を軽くしたい";
+    await page.getByRole("searchbox").fill(term);
+    await page.getByRole("link", { name: "Squooshの詳細" }).click();
+    const open = page.getByRole("link", { name: "アプリを開く" });
+    await expect(open).toBeVisible();
+    await control("pause");
+    // Hold the new server response so a briefly visible, cached launch link fails the test.
+    let release!: () => void;
+    const waiting = new Promise<void>((resolve) => { release = resolve; });
+    await page.route((url) => url.pathname === "/", async (route) => {
+      await waiting;
+      await route.continue();
+    });
+    try {
+      await page.getByRole("link", { name: "アプリ一覧に戻る" }).click();
+      await expect(page.getByText("掲載状況を確認しています…")).toBeVisible();
+      await expect(page.getByRole("link", { name: /^Squoosh/ })).toHaveCount(0);
+    } finally {
+      release();
+    }
+    await expect(page.getByText("条件に合うアプリがありません。")).toBeVisible();
+    await expect(page.getByRole("searchbox")).toHaveValue(term);
+    await expect(page.getByRole("link", { name: /^Squoosh/ })).toHaveCount(0);
+    await page.goForward();
+    await expect(page.getByRole("heading", { name: /掲載を一時停止/ })).toBeVisible();
+    await expect(open).toHaveCount(0);
+    await control("restore");
+    await page.goBack();
+    await expect(page.getByRole("searchbox")).toHaveValue(term);
+    await expect(page.getByRole("button", { name: "Squooshの保存を解除" })).toBeVisible();
+    await page.goForward();
+    await expect(open).toHaveAttribute("href", launch);
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(initial);
+  });
+});
+
+test("a persisted pageshow rechecks a restored document", async ({ page }) => {
+  await withOperator(async (control) => {
+    await page.goto("/badges?app=squoosh");
+    await expect(page.getByLabel("HTMLの埋め込みコード")).toContainText(badge);
+    await control("pause");
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    await expect(page.getByRole("heading", { name: /掲載を一時停止/ })).toBeVisible();
+    await expect(page.getByLabel("HTMLの埋め込みコード")).toHaveCount(0);
+  });
+});
+
+test("a badge embedded before suspension keeps a neutral accessible name", async ({ page }) => {
+  await withOperator(async (control) => {
+    await page.goto("/badges?app=squoosh");
+    const snippet = page.getByLabel("HTMLの埋め込みコード");
+    await expect(snippet).toContainText(badge);
+    const html = await snippet.innerText();
+    await control("pause");
+    await page.setContent(html);
+    await page.locator("img").evaluate((image: HTMLImageElement) => image.decode());
+    await expect(page.getByRole("link")).toHaveAccessibleName("PWA Storeで掲載状況を確認");
+    await expect(page.getByRole("img")).toHaveAccessibleName("PWA Storeで掲載状況を確認");
+  });
+});
+
+test("a live suspension protects old launch links, deep links, OG and badges until reviewed restoration", async ({
+  page, request,
+}) => {
+  const destination = () => request.get(launch + "?url=https://other.test", { maxRedirects: 0 });
+  await withOperator(async (control) => {
     await page.goto("/");
     const trial = page.getByRole("link", { name: /^Squooshを試す/ });
     await expect(trial).toHaveAttribute("href", launch);
@@ -35,7 +119,7 @@ test("a live suspension protects old launch links, deep links, OG and badges unt
     expect((await destination()).headers().location).toBe(app.url);
     expect(await (await request.get(badge)).text()).toContain("Verified");
     expect((await request.get(detail + "/og")).status()).toBe(200);
-    expect(await control("pause", version)).toBe("公開を停止しました。");
+    await control("pause");
 
     const stale = await destination();
     expect(stale.status()).toBe(307);
@@ -69,7 +153,7 @@ test("a live suspension protects old launch links, deep links, OG and badges unt
     expect((await request.get(detail + "/og")).status()).toBe(404);
     expect((await request.get("/open/unknown")).status()).toBe(404);
 
-    expect(await control("restore", version + 1)).toBe("掲載を復旧しました。");
+    await control("restore");
     await page.goto(detail);
     await expect(page.getByRole("link", { name: "アプリを開く" })).toHaveAttribute("href", launch);
     await page.goto("/");
@@ -78,7 +162,5 @@ test("a live suspension protects old launch links, deep links, OG and badges unt
     expect((await destination()).headers().location).toBe(app.url);
     expect(await (await request.get(badge)).text()).toContain("Verified");
     expect((await request.get(detail + "/og")).status()).toBe(200);
-  } finally {
-    await operator.end();
-  }
+  });
 });

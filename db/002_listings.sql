@@ -58,12 +58,13 @@ end $$;
 create table listing.health (
   slug text primary key,
   url text not null,
-  run_id text not null,
+  -- Remember distinct attempts only for the active streak, not every weekly run.
+  failure_runs text[] not null,
   observed_at timestamptz not null,
   last_success timestamptz,
   problem text check (problem in ('到達不能','取得拒否','診断先の不一致','再診断の結果が不一致')),
   since timestamptz,
-  failures integer not null check (failures >= 0),
+  failures integer generated always as (cardinality(failure_runs)) stored,
   reports integer check (reports >= 0)
 );
 
