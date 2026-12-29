@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CheckCircle2, ChevronDown, CircleMinus, ShieldCheck } from "lucide-react";
 import { sameApp, type Report } from "@/lib/score";
-import { checkedDate } from "@/lib/directory";
+import { checkedDate } from "@/lib/checked-date";
 import { matchesReport, publicUrl, reportTarget } from "@/lib/submission";
 import { ShareLinks } from "./share-badge";
 

@@ -4,7 +4,8 @@ import { ArrowLeft, CheckCircle2, CodeXml } from "lucide-react";
 import { BadgeEmbed } from "@/components/share-badge";
 import { apps } from "@/data/apps";
 import checks from "@/data/checks.json";
-import { checkedDate, lastCheck } from "@/lib/directory";
+import { checkedDate } from "@/lib/checked-date";
+import { lastCheck } from "@/lib/directory";
 
 export const metadata = {
   title: "Verified 安全バッジ",

@@ -1,6 +1,6 @@
 import type { App } from "./apps";
 
-type VerifiedUsage = {
+export type VerifiedUsage = {
   scope: string;
   source: string;
   checkedOn: string;
@@ -68,76 +68,6 @@ export const verifiedUsage: Partial<Record<App["slug"], VerifiedUsage>> = {
   geogebra: {
     scope: "数式のグラフ表示",
     source: "https://www.geogebra.org/calculator",
-    checkedOn: "2026-12-29",
-    noLogin: true,
-    free: true,
-  },
-  bentopdf: {
-    scope: "PDFの結合",
-    source: "https://www.bentopdf.com/",
-    checkedOn: "2026-12-29",
-    noLogin: true,
-    free: true,
-  },
-  pdf24: {
-    scope: "画像のPDF化（サーバー処理）",
-    source: "https://tools.pdf24.org/ja/images-to-pdf",
-    checkedOn: "2026-12-29",
-    noLogin: true,
-    free: true,
-  },
-  jspaint: {
-    scope: "描画ツールと回転設定の利用",
-    source: "https://jspaint.app/",
-    checkedOn: "2026-12-29",
-    noLogin: true,
-    free: true,
-  },
-  pomofocus: {
-    scope: "作業と休憩のタイマー",
-    source: "https://pomofocus.io/",
-    checkedOn: "2026-12-29",
-    noLogin: true,
-    free: true,
-  },
-  stackedit: {
-    scope: "サンプル文書のプレビュー",
-    source: "https://stackedit.io/app",
-    checkedOn: "2026-12-29",
-    noLogin: true,
-    free: true,
-  },
-  desmos: {
-    scope: "関数電卓での計算",
-    source: "https://www.desmos.com/scientific",
-    checkedOn: "2026-12-29",
-    noLogin: true,
-    free: true,
-  },
-  carbon: {
-    scope: "コードのプレビュー",
-    source: "https://carbon.now.sh/",
-    checkedOn: "2026-12-29",
-    noLogin: true,
-    free: true,
-  },
-  regex101: {
-    scope: "正規表現のテスト",
-    source: "https://regex101.com/",
-    checkedOn: "2026-12-29",
-    noLogin: true,
-    free: true,
-  },
-  osm: {
-    scope: "地図の閲覧",
-    source: "https://www.openstreetmap.org/",
-    checkedOn: "2026-12-29",
-    noLogin: true,
-    free: true,
-  },
-  lichess: {
-    scope: "チェスの入門問題",
-    source: "https://lichess.org/learn",
     checkedOn: "2026-12-29",
     noLogin: true,
     free: true,

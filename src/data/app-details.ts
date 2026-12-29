@@ -6,7 +6,7 @@ export type Screen = {
   demo?: boolean;
 };
 
-type Observation = {
+export type Observation = {
   device: string;
   checkedOn: string;
   action: string;
@@ -78,46 +78,6 @@ export const observations: Partial<Record<App["slug"], Observation>> = {
     ...mac,
     action: "「x²」を入力して、放物線を描画しました。",
   },
-  bentopdf: {
-    ...mac,
-    action: "「PDFの結合」でファイル選択欄と並べ替えの案内を確認しました。結合処理は未確認です。",
-  },
-  pdf24: {
-    ...mac,
-    action: "画像の選択画面と、提供元のサーバーで処理する旨の案内を確認しました。画像は送信していません。",
-  },
-  jspaint: {
-    ...mac,
-    action: "鉛筆を選択し、「変形」から反転と回転の設定を開きました。",
-  },
-  pomofocus: {
-    ...mac,
-    action: "5分の休憩に切り替えた後、25分のタイマーを開始して一時停止しました。",
-  },
-  stackedit: {
-    ...mac,
-    action: "サンプル文書でMarkdownの見出しとプレビューを見比べ、ファイル一覧から新規作成の入口を確認しました。",
-  },
-  desmos: {
-    ...mac,
-    action: "「9」と自乗のキーを順に押し、計算結果が81になることを確認しました。",
-  },
-  carbon: {
-    ...mac,
-    action: "サンプルコードのプレビューを開き、書き出しメニューでPNGとSVGを選べることを確認しました。",
-  },
-  regex101: {
-    ...mac,
-    action: "テスト用の文字列「item 15」のうち「15」だけが式に一致することを確認しました。",
-  },
-  osm: {
-    ...mac,
-    action: "地図のレイヤー一覧で「標準」と「交通マップ」の選択肢を確認しました。",
-  },
-  lichess: {
-    ...mac,
-    action: "「学ぶ」からルークの最初の問題を開き、星印まで駒を動かす説明を確認しました。",
-  },
 };
 
 export const nextStep: Record<App["slug"], string> = {
@@ -131,14 +91,4 @@ export const nextStep: Record<App["slug"], string> = {
   svgomg: "設定を切り替えて仕上がりと容量を比較",
   geogebra: "「y = 2x²」に変えてグラフの形を比較",
   tldraw: "付箋にアイデアを書き、近いものをひとまとめに",
-  bentopdf: "PDFを複数選び、順番を確認して結合",
-  pdf24: "公開してもよい画像を選び、並び順を確認してPDFを作成",
-  jspaint: "虫眼鏡で拡大して、鉛筆でマスを塗る",
-  pomofocus: "一区切りついたら「Short Break」で休憩",
-  stackedit: "「New file」で文書を作り「# 見出し」と入力",
-  desmos: "自乗のキーを押して計算結果を確認",
-  carbon: "「Export」のメニューで画像形式を選択",
-  regex101: "「Test String」に「item 15」と入力して一致箇所を確認",
-  osm: "「レイヤー」で標準と交通マップを切り替え",
-  lichess: "盤面の星を目指して駒を動かす",
 };
