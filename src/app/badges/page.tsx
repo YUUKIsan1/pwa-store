@@ -6,7 +6,8 @@ import { listingStatus } from "@/lib/listing-status";
 import { ListingNotice } from "@/components/listing-notice";
 import { apps } from "@/data/apps";
 import checks from "@/data/checks.json";
-import { checkedDate, lastCheck } from "@/lib/directory";
+import { checkedDate } from "@/lib/checked-date";
+import { lastCheck } from "@/lib/directory";
 
 export const metadata = {
   title: "Verified 安全バッジ",

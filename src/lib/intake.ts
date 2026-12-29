@@ -9,12 +9,12 @@ import { reassess, type Diagnose } from "./review";
 type Entry = Receipt & { id: string; url: string; kind: string; payload_hash: string };
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 
-async function receipt(db: postgres.Sql, hash: string, payload?: string): Promise<Receipt> {
+async function receipt(db: postgres.Sql, hash: string, payload?: string, conflict?: string): Promise<Receipt> {
   const [row] = await db<Entry[]>`
     select id, url, kind, status, reason, payload_hash from intake.applications
     where receipt_hash = ${hash} and created_at > now() - interval '30 days'`;
   if (payload && (!row || row.payload_hash !== payload)) {
-    throw new CheckError(409, "同じURLまたは受付コードの申請があります。お手元の受付コードで状況をご確認ください。");
+    throw new CheckError(409, conflict ?? "同じURLまたは受付コードの申請があります。前回の受付コードで状況をご確認ください。");
   }
   if (!row) throw new CheckError(404, "申請が見つかりません。受付コードと有効期間をご確認ください。");
   const proof = row.kind === "change" && (row.status === "held" || row.status === "checking")
@@ -23,9 +23,10 @@ async function receipt(db: postgres.Sql, hash: string, payload?: string): Promis
 }
 
 async function submit(db: postgres.Sql, key: string, hash: string, app: Application, diagnose?: Diagnose) {
-  const conflict = listingError(app.kind, app.url);
-  if (conflict) throw new CheckError(409, conflict);
   const payload = digest(hash + JSON.stringify(app));
+  const conflict = listingError(app.kind, app.url);
+  // A catalog update can block new requests, but an exact retry still owns its receipt.
+  if (conflict) return receipt(db, hash, payload, conflict);
 
   // Reserve the URL and receipt together. Concurrent retries cannot both pay for a check.
   const id = await db.begin(async (tx) => {
@@ -64,7 +65,7 @@ export async function handleApplication(request: Request, database = intakeDb, d
     await db.begin((tx) => consume(tx, "lookup", key));
     return json(app ? await submit(db, key, hash, app, diagnose) : await receipt(db, hash));
   } catch (error) {
-    if (error instanceof CheckError) return json({ error: error.message }, error.status);
+    if (error instanceof CheckError) return json({ error: error.message, accepted: false }, error.status);
     // Driver errors can contain SQL parameters. Never forward or log them.
     return json({ error: "受付状況を確認できません。同じ受付コードで再度お試しください。" }, 503);
   }

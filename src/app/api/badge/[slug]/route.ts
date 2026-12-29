@@ -41,6 +41,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
 
   const { score, rank } = lastCheck(app);
   const name = escapeXML(app.name);
+  // Leave 10px between a long name at x=55 and the score panel at x=165.
+  const fitName = app.name.length > 11 ? ' textLength="100" lengthAdjust="spacingAndGlyphs"' : "";
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="264" height="60" viewBox="0 0 264 60" role="img" aria-label="${name} · PWA Store Verified · ${rank} · ${score}/100">
   <rect width="264" height="60" rx="12" fill="#101e3c"/>
   <path fill="${colors[rank]}" d="M165 0h87a12 12 0 0 1 12 12v36a12 12 0 0 1-12 12h-87z"/>
@@ -48,7 +50,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
   <path d="m23 29 5 5 10-11" fill="none" stroke="#fff" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
   <g font-family="Arial,sans-serif" fill="white" font-weight="bold">
     <text x="55" y="24" font-size="11" fill="#bed6ff">PWA Store Verified</text>
-    <text x="55" y="43" font-size="16">${name}</text>
+    <text x="55" y="43" font-size="16"${fitName}>${name}</text>
     <text x="187" y="40" font-size="28" text-anchor="middle">${rank}</text>
     <text x="228" y="35" font-size="14" text-anchor="middle">${score}/100</text>
   </g>

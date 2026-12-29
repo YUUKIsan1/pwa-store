@@ -1,20 +1,23 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { candidates, candidateObservations, candidateSteps, candidateUsage } from "../catalog/pending";
+import pendingChecks from "../catalog/pending/checks.json";
 import sources from "../docs/catalog-sources.json";
 import { validateListings } from "../scripts/catalog";
 import { apps, categories, featuredSlug } from "../src/data/apps";
 import { observations } from "../src/data/app-details";
 import { verifiedUsage } from "../src/data/usage";
 import checks from "../src/data/checks.json";
-import { filterApps, lastCheck } from "../src/lib/directory";
+import { listingError } from "../src/lib/application";
+import { createSearch, filterApps, lastCheck } from "../src/lib/directory";
 import { rules } from "../src/lib/score";
 import { parseBookmarks, toggleBookmark } from "../src/components/use-bookmarks";
 
 test("each listed app has a unique HTTPS URL, icon and matching current diagnostic", () => {
   validateListings(apps);
   assert.deepEqual(Object.keys(checks).sort(), apps.map((app) => app.slug).sort());
-  assert.deepEqual(Object.keys(sources).sort(), Object.keys(checks).sort());
+  assert.deepEqual(Object.keys(sources).sort(), [...Object.keys(checks), ...Object.keys(pendingChecks)].sort());
   for (const app of apps) {
     const url = new URL(app.url);
     const source = sources[app.slug];
@@ -120,17 +123,44 @@ test("queries find apps by purpose, alternative names and combinations of terms"
   assert.deepEqual(search("グラフを描きたい"), ["geogebra"]);
 });
 
-test("new tasks lead to the reviewed app even beyond the first page", () => {
+test("pending apps have separate evidence and are not published or treated as owner changes", () => {
+  validateListings([...apps, ...candidates]);
+  assert.deepEqual(Object.keys(pendingChecks).sort(), candidates.map(app => app.slug).sort());
+  for (const app of candidates) {
+    const { slug, url } = app;
+    assert.equal(sources[slug].url, url);
+    assert.equal(new URL(sources[slug].icon).origin, new URL(url).origin);
+    const icon = readFileSync("catalog/pending/icons/" + slug + ".png");
+    assert.equal(icon.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+    assert.ok(icon.readUInt32BE(16) >= 56 && icon.readUInt32BE(20) >= 56);
+    assert.ok(!existsSync("public/apps/" + slug + ".png"));
+    assert.ok(!Object.hasOwn(checks, slug));
+    assert.equal(pendingChecks[slug].inputOrigin, new URL(url).origin);
+    assert.equal(pendingChecks[slug].finalOrigin, new URL(url).origin);
+    assert.ok(Number.isFinite(Date.parse(pendingChecks[slug].checkedAt)));
+    assert.ok(pendingChecks[slug].passed.includes("https"));
+    assert.ok(candidateSteps[slug] && candidateObservations[slug].action && candidateUsage[slug].scope);
+    assert.equal(listingError("recommend", url), undefined);
+    assert.ok(listingError("change", url));
+    assert.equal(parseBookmarks(JSON.stringify([slug])).size, 0);
+  }
+});
+
+test("candidate searches use a separate index and preserve the public directory", () => {
+  const search = createSearch([...apps, ...candidates], { ...checks, ...pendingChecks }, { ...verifiedUsage, ...candidateUsage });
+  const evidence = { ...observations, ...candidateObservations };
+  const usage = { ...verifiedUsage, ...candidateUsage };
   const tasks = {
     "ＰＤＦを結合したい": "bentopdf", "画像をPDFにしたい": "pdf24", "ドット絵を描きたい": "jspaint",
     "集中タイマー": "pomofocus", "Markdownを書きたい": "stackedit", "関数電卓": "desmos",
     "コードを画像にしたい": "carbon", "正規表現": "regex101", "地図を見たい": "osm", "チェスを学びたい": "lichess",
   };
   for (const [term, slug] of Object.entries(tasks)) {
-    const app = filterApps({ term, noLogin: true, free: true }).find((app) => app.slug === slug);
+    const app = search({ term, noLogin: true, free: true }).find((app) => app.slug === slug);
     assert.ok(app, term);
-    assert.ok(observations[app.slug]?.action);
-    assert.ok(verifiedUsage[app.slug]?.scope);
+    assert.ok(evidence[app.slug]?.action);
+    assert.ok(usage[app.slug]?.scope);
+    assert.equal(filterApps({ term }).some(entry => entry.slug === slug), Object.hasOwn(checks, slug));
   }
 });
 

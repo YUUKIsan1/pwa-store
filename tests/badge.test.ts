@@ -45,6 +45,13 @@ test("app names are escaped in both XML attributes and text", async () => {
   }
 });
 
+test("long names stay inside the badge name area without changing the accessible label", async (t) => {
+  t.mock.property<{ name: string }, "name">(apps[0], "name", "OpenStreetMap");
+  const svg = await (await badge(apps[0].slug)).text();
+  assert.match(svg, /aria-label="OpenStreetMap · PWA Store Verified/);
+  assert.match(svg, /textLength="100" lengthAdjust="spacingAndGlyphs">OpenStreetMap<\/text>/);
+});
+
 test("unknown slugs and inherited keys have no badge", async () => {
   for (const slug of ["missing", "ReNote", "__proto__", "constructor", "toString", "https://site.test"]) {
     const response = await badge(slug);

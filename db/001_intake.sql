@@ -26,9 +26,12 @@ create table intake.applications (
   check (status <> 'approved' or (diagnosis is not null and reason is null and
     (kind = 'recommend' or verified_at is not null)))
 );
--- A returned request can be corrected. An approved change does not block future edits.
+-- Only one open review per URL, even during a catalog update.
 create unique index one_pending_url on intake.applications (url_key)
-  where status in ('checking','received','held') or (kind = 'recommend' and status = 'approved');
+  where status in ('checking','received','held');
+-- Keep an approved recommendation reserved until publication without blocking owner changes.
+create unique index one_active_recommendation on intake.applications (url_key)
+  where kind = 'recommend' and status <> 'returned';
 create index by_created on intake.applications (created_at);
 
 create table intake.history (

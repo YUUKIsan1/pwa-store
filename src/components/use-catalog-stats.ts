@@ -14,7 +14,9 @@ function record(event: Activity) {
       localStorage.removeItem(statsKey);
       return false;
     }
-    localStorage.setItem(statsKey, JSON.stringify(countActivity(stats, day, event)));
+    if (stats.last !== day || event.view || event.search || event.click) {
+      localStorage.setItem(statsKey, JSON.stringify(countActivity(stats, day, event)));
+    }
     return true;
   } catch {
     // 保存を拒否したブラウザでも一覧と外部リンクはそのまま利用できる。
@@ -34,7 +36,7 @@ export function useCatalogStats(view: DirectoryView, empty: boolean) {
 
     function observe(click = false) {
       if (document.hidden && !click) return;
-      if (counted && !click) return;
+      // 復帰時は同じ一覧でも利用日と期限を再確認する。表示数と検索数は増やさない。
       const recorded = record({
         view: !counted && listing && !empty,
         search: !counted && listing && !!term,
@@ -51,7 +53,7 @@ export function useCatalogStats(view: DirectoryView, empty: boolean) {
     let timer: number;
     function schedule() {
       window.clearTimeout(timer);
-      if (!document.hidden && !counted) timer = window.setTimeout(observe, 800);
+      if (!document.hidden) timer = window.setTimeout(observe, 800);
     }
     function sync(event: StorageEvent) {
       if (event.key === null || event.key === statsKey && (!event.oldValue || !event.newValue)) {

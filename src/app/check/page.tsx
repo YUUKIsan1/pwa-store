@@ -13,7 +13,7 @@ import { CheckError } from "@/lib/network";
 
 type Props = { searchParams: Promise<{ url?: string | string[] }> };
 
-const sampleSlugs = new Set<App["slug"]>(["renote", "squoosh", "excalidraw", "bentopdf"]);
+const sampleSlugs = new Set<App["slug"]>(["renote", "squoosh", "excalidraw", "devdocs"]);
 const samples = apps.filter((app) => sampleSlugs.has(app.slug)).map(({ slug, name, url }) => ({ slug, name, url }));
 
 // Share one diagnosis between the page and its metadata within this request.

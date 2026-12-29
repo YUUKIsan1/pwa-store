@@ -1,7 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, Bookmark, ShieldCheck } from "lucide-react";
-import { checkedDate, type filterApps } from "@/lib/directory";
+import { checkedDate } from "@/lib/checked-date";
+import { type filterApps } from "@/lib/directory";
 import { usageLabels, verifiedUsage } from "@/data/usage";
 
 type CardProps = {

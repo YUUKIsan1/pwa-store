@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { candidates } from "../catalog/pending";
 import { apps } from "../src/data/apps";
 import { pageSize } from "../src/lib/directory";
 
@@ -74,31 +75,69 @@ test("each listing shows its destination and offers separate detail, save and la
   expect(wraps).toEqual([]);
 });
 
+test("pending listings cannot be opened or embedded through public routes", async ({ request, page }) => {
+  await page.goto("/#directory");
+  await expect(page.getByRole("article")).toHaveCount(initialCount);
+  const search = page.getByRole("searchbox");
+  for (const { name, slug } of candidates) {
+    await search.fill(name);
+    await expect(page.getByRole("link", { name: name + "の詳細", exact: true })).toHaveCount(0);
+    for (const path of [`/apps/${slug}`, `/apps/${slug}/og`, `/api/badge/${slug}`, `/apps/${slug}.png`]) {
+      const response = await request.get(path);
+      expect(response.status(), path).toBe(404);
+      await response.dispose();
+    }
+  }
+});
+
 test("search covers hidden cards and detail navigation restores the expanded list", async ({ page }) => {
   await page.goto("/#directory");
+  await expect(page.getByRole("article")).toHaveCount(initialCount);
+  // Restore a shorter page while the published directory still fits on one page.
+  const limit = Math.min(apps.length - 1, pageSize);
+  if (limit < pageSize) {
+    await page.evaluate((limit) => {
+      const storeResults = { tab: "すべて", filtersOpen: false, category: "すべて", term: "",
+        rank: "all", order: "recommended", free: false, noLogin: false, limit };
+      history.replaceState({ ...history.state, storeResults }, "");
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    }, limit);
+  }
+  await expect(page.getByRole("article")).toHaveCount(limit);
   const more = page.getByRole("button", { name: /^さらに\d+件を表示/ });
   await more.press("Enter");
-  const next = apps[pageSize];
+  const next = apps[limit];
   const link = page.getByRole("link", { name: next.name + "の詳細" });
   await expect(link).toBeFocused();
   await link.press("Enter");
   await page.getByRole("link", { name: "アプリ一覧に戻る" }).click();
   await expect(link).toBeVisible();
   const search = page.getByRole("searchbox");
-  await search.fill("チェスを学びたい");
-  await expect(page.getByRole("heading", { level: 3 })).toHaveText(["Lichess"]);
+  await search.fill(next.name);
+  await expect(link).toBeVisible();
   await search.clear();
   await expect(page.getByRole("article")).toHaveCount(initialCount);
-  await expect(more).toBeVisible();
-  await search.fill("ＰＤＦ　無料");
-  await expect(page.getByRole("heading", { level: 3 })).toHaveText(["BentoPDF", "PDF24 Tools"]);
+  await expect(more).toHaveCount(apps.length > pageSize ? 1 : 0);
+  await search.fill("ＳＶＧ　無料");
+  await expect(page.getByRole("heading", { level: 3 })).toHaveText(["SVGOMG"]);
 });
 
 test("the checker keeps a small sample and can diagnose any custom URL", async ({ page }) => {
+  // A date formatter must not initialize the full directory on the checker.
+  await page.route("**/*", (route) =>
+    route.request().headers()["next-router-prefetch"] ? route.abort() : route.continue());
+  await page.addInitScript((marker) => {
+    const normalize = String.prototype.normalize;
+    String.prototype.normalize = function (form) {
+      if (this.includes(marker)) document.documentElement.dataset.indexBuilt = "true";
+      return normalize.call(this, form);
+    };
+  }, apps[0].keywords[0]);
   await page.goto("/check");
   const hero = page.getByRole("heading", { name: /安全チェッカー/ }).locator("..");
-  await expect(hero.getByRole("button")).toHaveText(["チェックする", "ReNote", "Squoosh", "Excalidraw", "BentoPDF"]);
+  await expect(hero.getByRole("button")).toHaveText(["チェックする", "ReNote", "Squoosh", "Excalidraw", "DevDocs"]);
   await expect(page.getByLabel("診断するURL")).toBeEditable();
+  expect(await page.locator("html").getAttribute("data-index-built")).toBeNull();
 });
 
 test("the directory link still reaches every app from details and the desktop menu", async ({ page }) => {

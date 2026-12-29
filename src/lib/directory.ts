@@ -1,25 +1,17 @@
 import checks from "@/data/checks.json";
 import { apps, type App } from "@/data/apps";
-import { verifiedUsage } from "@/data/usage";
-import { reportFromRecord, sameApp } from "./score";
+import { verifiedUsage, type VerifiedUsage } from "@/data/usage";
+import { reportFromRecord, sameApp, type CheckRecord } from "./score";
 
 export function lastCheck(app: App) {
-  const record = checks[app.slug];
+  return checkedReport(app, checks[app.slug]);
+}
+
+function checkedReport(app: { url: string }, record: CheckRecord) {
   if (record.inputOrigin !== new URL(app.url).origin || !sameApp(record)) {
     throw new Error("掲載URLと診断対象が一致しません。公開前に再確認してください。");
   }
   return reportFromRecord(record);
-}
-
-const dateFormat = new Intl.DateTimeFormat("ja-JP", {
-  timeZone: "Asia/Tokyo",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-export function checkedDate(time: string) {
-  return dateFormat.format(new Date(time));
 }
 
 export const pageSize = 12;
@@ -52,10 +44,26 @@ function parseQuery(term: string) {
   };
 }
 
+type SearchItem = {
+  slug: string;
+  name: string;
+  tagline: string;
+  description: string;
+  category: string;
+  url: string;
+  gettingStarted: string;
+  tags: readonly string[];
+  keywords: readonly string[];
+};
+
 // 診断の展開と検索対象の正規化は入力のたびに繰り返さない。
-export function buildSearchIndex(source: readonly App[]) {
-  return source.map((app) => {
-    const { score, rank, checkedAt } = lastCheck(app);
+function createCatalog<T extends SearchItem>(
+  source: readonly T[],
+  reports: Record<string, CheckRecord>,
+  usageBySlug: Record<string, VerifiedUsage | undefined>,
+) {
+  const index = source.map((app) => {
+    const { score, rank, checkedAt } = checkedReport(app, reports[app.slug]);
     const text = normalize([
       app.name,
       app.tagline,
@@ -68,37 +76,48 @@ export function buildSearchIndex(source: readonly App[]) {
     ].join(" "));
     return { app: { ...app, score, rank, checkedAt }, text };
   });
+
+  function search({
+    category = "すべて",
+    term = "",
+    rank = "all",
+    order = "recommended",
+    noLogin,
+    free,
+    saved,
+  }: DirectoryFilters = {}, entries = index) {
+    const query = parseQuery(term);
+    const results = entries
+      .filter(({ app, text }) => {
+        if (rank !== "all" && rank !== app.rank) return false;
+        if (saved && !saved.has(app.slug)) return false;
+        if (category !== "すべて" && category !== app.category) return false;
+        const usage = usageBySlug[app.slug];
+        if ((noLogin || query.noLogin) && !usage?.noLogin) return false;
+        if ((free || query.free) && !usage?.free) return false;
+        return query.words.every((word) => text.includes(word));
+      })
+      .map(({ app }) => app);
+    if (order === "score") results.sort((a, b) => b.score - a.score);
+    return results;
+  }
+
+  return { index, search };
 }
 
-const searchIndex = buildSearchIndex(apps);
+export function createSearch<T extends SearchItem>(
+  source: readonly T[],
+  reports: Record<string, CheckRecord>,
+  usageBySlug: Record<string, VerifiedUsage | undefined>,
+) {
+  return createCatalog(source, reports, usageBySlug).search;
+}
+
+const { index: searchIndex, search: filterApps } = createCatalog(apps, checks, verifiedUsage);
+export { filterApps };
 
 export function publishedIndex(paused: readonly string[]) {
   if (!paused.length) return searchIndex;
   const hidden = new Set(paused);
   return searchIndex.filter(({ app }) => !hidden.has(app.slug));
-}
-
-export function filterApps({
-  category = "すべて",
-  term = "",
-  rank = "all",
-  order = "recommended",
-  noLogin,
-  free,
-  saved,
-}: DirectoryFilters = {}, index = searchIndex) {
-  const query = parseQuery(term);
-  const results = index
-    .filter(({ app, text }) => {
-      if (rank !== "all" && rank !== app.rank) return false;
-      if (saved && !saved.has(app.slug)) return false;
-      if (category !== "すべて" && category !== app.category) return false;
-      const usage = verifiedUsage[app.slug];
-      if ((noLogin || query.noLogin) && !usage?.noLogin) return false;
-      if ((free || query.free) && !usage?.free) return false;
-      return query.words.every((word) => text.includes(word));
-    })
-    .map(({ app }) => app);
-  if (order === "score") results.sort((a, b) => b.score - a.score);
-  return results;
 }
