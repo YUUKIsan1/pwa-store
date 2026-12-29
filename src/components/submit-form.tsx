@@ -30,6 +30,7 @@ export function SubmitForm({ paused }: { paused: boolean }) {
   const { report, pending, error, check, reset } = useCheck();
   const { result, failure, sending, send, clear } = useIntake();
   const [code, setCode] = useState("");
+  const [unconfirmed, setUnconfirmed] = useState(() => new Map<string, string>());
   const [invalid, setInvalid] = useState("");
   const start = useRef<HTMLDivElement>(null);
   const urlInput = useRef<HTMLInputElement>(null);
@@ -37,6 +38,10 @@ export function SubmitForm({ paused }: { paused: boolean }) {
   const valid = url && reportTarget(url);
   const conflict = valid && listingError(fields.kind, valid);
   const confirm = !!report && !!valid && matchesReport(valid, report);
+  // Only match the normalized application from parseApplication, as the API does.
+  const retryCode = confirm ? unconfirmed.get(JSON.stringify(fields)) : undefined;
+  const displayedCode = result || failure?.kind === "unknown" ? code : undefined;
+  const previousCodes = [...unconfirmed.values()].filter(saved => saved !== displayedCode);
   const change = fields.kind === "change";
 
   function showStep() {
@@ -47,6 +52,9 @@ export function SubmitForm({ paused }: { paused: boolean }) {
   }
 
   function edit(patch: Partial<Application>) {
+    if (failure?.kind === "unknown" && code) {
+      setUnconfirmed(previous => new Map(previous).set(JSON.stringify(fields), code));
+    }
     reset();
     clear();
     setInvalid("");
@@ -75,17 +83,23 @@ export function SubmitForm({ paused }: { paused: boolean }) {
           </button>
         ))}
       </div>
-      {lookup ? <Lookup /> : result ? (
+      {!lookup && previousCodes.length > 0 && (
+        <div className="mb-5 space-y-2 rounded-xl bg-mist p-4 text-sm leading-6">
+          <p>通信が途切れた申請の受付コードです。「受付状況を確認」で照会できます。ページを離れる前に保存してください。</p>
+          {previousCodes.map(saved => <code key={saved} className="block wrap-anywhere select-all">{saved}</code>)}
+        </div>
+      )}
+      {lookup ? <Lookup initialCode={displayedCode ?? retryCode ?? previousCodes.at(-1)} /> : result ? (
         <div className="surface p-5 sm:p-7">
           <ReceiptView result={result} code={code} />
-          <button type="button" className="mt-5 min-h-11 text-sm font-bold text-brand" onClick={() => { edit(empty); showStep(); }}>
+          <button type="button" className="mt-5 min-h-11 text-sm font-bold text-brand" onClick={() => { setUnconfirmed(new Map()); edit(empty); showStep(); }}>
             別のアプリを申請する <ArrowRight className="inline" size={16} aria-hidden />
           </button>
         </div>
       ) : confirm ? (
         <section className="surface space-y-5 p-5 text-sm leading-6 sm:p-7" aria-label="提出前の確認">
           <h2 className="flex items-center gap-2 text-lg font-bold"><CheckCircle2 className="text-brand" size={22} />申請内容の確認</h2>
-          {!sending && !failure && (
+          {!sending && !failure && !retryCode && (
             <p role="status">申請はまだ送信されていません。送信するとサーバーで再診断し、運営の確認待ちまたは保留になります。</p>
           )}
           <dl className="divide-y divide-line border-y border-line">
@@ -127,11 +141,11 @@ export function SubmitForm({ paused }: { paused: boolean }) {
             {failure?.kind !== "rejected" && (
               <button type="button" className="primary min-w-44 flex-1" disabled={sending || paused}
                 onClick={async () => {
-                  const token = code || crypto.randomUUID();
+                  const token = code || retryCode || crypto.randomUUID();
                   setCode(token);
                   if (await send(token, fields)) showStep();
                 }}>
-                {paused ? "受付準備中" : sending ? "送信中…" : failure ? "同じ内容で再試行" : "申請を送信する"}
+                {paused ? "受付準備中" : sending ? "送信中…" : failure || retryCode ? "同じ内容で再試行" : "申請を送信する"}
                 <ArrowRight size={18} aria-hidden />
               </button>
             )}

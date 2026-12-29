@@ -137,6 +137,81 @@ test("an uncertain submission can be retried, and a diagnostic hold waits for st
   expect(codes).toEqual([codes[0], codes[0], codes[0], codes[0]]);
 });
 
+test("editing an uncertain submission keeps its receipt through rechecking and a temporary limit", async ({ page }) => {
+  await interceptChecks(page);
+  const requests: { code: string; application: Record<string, string> }[] = [];
+  await page.route("**/api/submissions", (route) => {
+    requests.push(route.request().postDataJSON());
+    if (requests.length === 1) return route.abort();
+    if (requests.length === 2) return route.fulfill({ status: 429, json: { error: "利用上限に達しました。" } });
+    return route.fulfill({ json: { status: "received", reason: null } });
+  });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await page.goto("/submit");
+  await page.getByLabel("アプリのURL").fill(url);
+  await fillDetails(page);
+  await button("申請を送信する").click();
+  await expect(page.getByText(/通信が途切れました/)).toBeVisible();
+  const receipt = page.getByText(requests[0].code, { exact: true });
+  await button("入力内容を修正").click();
+  await expect(receipt).toBeVisible();
+  await button("安全性をチェックする").click();
+  await expect(receipt).toBeVisible();
+  await expect(page.getByText(/まだ送信されていません/)).toHaveCount(0);
+  await button("同じ内容で再試行").click();
+  await expect(page.getByText("利用上限に達しました。")).toBeVisible();
+  await expect(receipt).toBeVisible();
+  await button("同じ内容で再試行").click();
+  await expect(page.getByRole("heading", { name: "受付済み" })).toBeVisible();
+  await expect(receipt).toBeVisible();
+  expect(requests).toEqual([requests[0], requests[0], requests[0]]);
+  await button("別のアプリを申請する").click();
+  await expect(receipt).toHaveCount(0);
+});
+
+test("changed details get a new code without losing the first code on conflict", async ({ page }) => {
+  await interceptChecks(page);
+  const codes: string[] = [];
+  await page.route("**/api/submissions", (route) => {
+    const data = route.request().postDataJSON();
+    codes.push(data.code);
+    if (codes.length === 1) return route.abort();
+    if (data.application && data.code !== codes[0]) {
+      return route.fulfill({ status: 409, json: { error: "同じURLの申請があります。" } });
+    }
+    return route.fulfill({ json: { status: "received", reason: null } });
+  });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await page.goto("/submit");
+  await page.getByLabel("アプリのURL").fill(url);
+  await fillDetails(page);
+  await button("申請を送信する").click();
+  await expect(page.getByText(/通信が途切れました/)).toBeVisible();
+  await button("入力内容を修正").click();
+  await page.getByLabel("連絡先メール").fill("changed@example.test");
+  await button("安全性をチェックする").click();
+  await button("申請を送信する").click();
+  await expect(page.getByText("同じURLの申請があります。")).toBeVisible();
+  expect(codes[1]).not.toEqual(codes[0]);
+  await expect(page.getByText(codes[1], { exact: true })).toHaveCount(0);
+  await expect(page.getByText(codes[0], { exact: true })).toBeVisible();
+  await button("受付状況を確認").click();
+  await expect(page.getByLabel("受付コード")).toHaveValue(codes[0]);
+  await button("状況を確認する").click();
+  await expect(page.getByRole("heading", { name: "受付済み" })).toBeVisible();
+  expect(codes[2]).toBe(codes[0]);
+  await button("掲載を申請").click();
+  await button("入力内容を修正").click();
+  await page.getByLabel("連絡先メール").fill(email);
+  await page.getByLabel("紹介文").fill("  " + description + "  ");
+  await button("安全性をチェックする").click();
+  await button("同じ内容で再試行").click();
+  await expect(page.getByRole("heading", { name: "受付済み" })).toBeVisible();
+  expect(codes[3]).toBe(codes[0]);
+  expect(page.url()).not.toContain(codes[0]);
+  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, history.state]))).not.toContain(codes[0]);
+});
+
 test("listed apps require the change route and show only the separate domain proof", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await interceptChecks(page);

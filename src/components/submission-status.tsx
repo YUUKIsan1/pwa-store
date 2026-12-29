@@ -100,9 +100,9 @@ export function ReceiptView({ result, code }: { result: Receipt; code?: string }
   );
 }
 
-export function Lookup() {
+export function Lookup({ initialCode = "" }: { initialCode?: string }) {
   const { result, failure, sending, send, clear } = useIntake();
-  const [code, setCode] = useState("");
+  const [code, setCode] = useState(initialCode);
   return (
     <form method="post" className="surface grid gap-5 p-5 text-sm sm:p-7" onSubmit={(event) => {
       event.preventDefault();
