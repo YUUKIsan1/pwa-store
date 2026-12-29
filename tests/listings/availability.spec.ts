@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { decideListing } from "../../scripts/listings";
 import { apps } from "../../src/data/apps";
+import { observations } from "../../src/data/app-details";
+import { verifiedUsage } from "../../src/data/usage";
 import { lastCheck } from "../../src/lib/directory";
 import { connect } from "../../src/lib/intake-db";
 
@@ -79,6 +81,58 @@ test("history restores filters and bookmarks but rechecks the listing before dis
     await page.goForward();
     await expect(open).toHaveAttribute("href", launch);
     expect(await page.evaluate(() => performance.timeOrigin)).toBe(initial);
+  });
+});
+
+test("source redirects use only the registered URL, including its query or fragment", async ({ request }) => {
+  const redirect = (path: string) => request.get(path, { maxRedirects: 0 });
+  for (const { slug } of apps) {
+    const sources = { usage: verifiedUsage[slug]?.source, screen: observations[slug]?.screen?.source };
+    for (const [kind, source] of Object.entries(sources)) {
+      const response = await redirect(`/open/${slug}?source=${kind}&url=https://other.test/`);
+      expect(response.status()).toBe(source ? 307 : 404);
+      expect(response.headers().location).toBe(source);
+      expect(response.headers()["cache-control"]).toContain("no-store");
+    }
+  }
+  for (const query of ["source=", "source=https://other.test/", "source=usage&source=screen"]) {
+    const response = await redirect(`${launch}?${query}`);
+    expect(response.status()).toBe(404);
+    expect(response.headers().location).toBeUndefined();
+  }
+});
+
+test("both source links on an already open detail respect suspension and restoration", async ({
+  page, context, request, baseURL,
+}) => {
+  const external: string[] = [];
+  await context.route((url) => url.origin !== baseURL, (route) => {
+    external.push(route.request().url());
+    return route.fulfill({ status: 200, body: "unexpected external navigation" });
+  });
+  await withOperator(async (control) => {
+    await page.goto(detail);
+    const links = {
+      usage: page.getByRole("link", { name: /確認$/ }),
+      screen: page.getByRole("link", { name: "画面の出典" }),
+    };
+    for (const link of Object.values(links)) await expect(link).toBeVisible();
+    await control("pause");
+    for (const link of Object.values(links)) {
+      const [popup] = await Promise.all([page.waitForEvent("popup"), link.click()]);
+      await expect(popup).toHaveURL(detail);
+      await expect(popup.getByRole("heading", { name: /掲載を一時停止/ })).toBeVisible();
+      await popup.close();
+    }
+    expect(external).toEqual([]);
+    await control("restore");
+    for (const [kind, link] of Object.entries(links)) {
+      const href = `${launch}?source=${kind}`;
+      await expect(link).toHaveAttribute("href", href);
+      const response = await request.get(href, { maxRedirects: 0 });
+      expect(response.status()).toBe(307);
+      expect(response.headers().location).toBe(new URL(app.url).href);
+    }
   });
 });
 
