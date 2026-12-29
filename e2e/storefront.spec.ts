@@ -7,6 +7,7 @@ async function expectFirstScreen(page: Page) {
   await expect(page.getByRole("searchbox", { name: "アプリを検索" })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole("link", { name: "Squooshの詳細" })).toBeInViewport({ ratio: 1 });
   await expect(page.getByText("写真を圧縮・変換", { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText("squoosh.app", { exact: true })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole("link", { name: /^Squooshを試す/ })).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 }
@@ -27,6 +28,18 @@ test("search and a usable app appear before scrolling, with access to diagnosis 
   await page.getByRole("tab", { name: "おすすめ" }).click();
   await expect(page.getByRole("searchbox")).toHaveValue("");
   await expect(page.getByRole("article")).toHaveCount(4);
+});
+
+test("recommendations show the launch domain even on narrow screens", async ({ page }, testInfo) => {
+  if (testInfo.project.name === "mobile") await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/");
+  const cards = page.getByRole("article");
+  await expect(cards).toHaveCount(4);
+  for (const card of await cards.all()) {
+    const href = await card.getByRole("link", { name: /を試す/ }).getAttribute("href");
+    await expect(card.getByText(new URL(href!).hostname, { exact: true })).toBeVisible();
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test("each listing shows its destination and offers separate detail, save and launch actions", async ({
@@ -66,6 +79,35 @@ test("the directory link still reaches every app from details and the desktop me
     await menu.click();
     await expect(page.getByRole("article")).toHaveCount(apps.length);
   }
+});
+
+test("the header restores all apps after a search, including repeated visits to #directory", async ({ page }, testInfo) => {
+  // ヘッダーの一覧リンクが表示される最小幅とPC幅で確認する。
+  if (testInfo.project.name === "mobile") await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/");
+  const menu = page.getByRole("link", { name: "アプリ一覧", exact: true });
+  const search = page.getByRole("searchbox");
+  const filters = page.getByRole("button", { name: "絞り込み", exact: true });
+  const cards = page.getByRole("article");
+  await search.fill("該当なし");
+  await expect(cards).toHaveCount(0);
+  await menu.click();
+  await expect(page).toHaveURL("/#directory");
+  await expect(search).toHaveValue("");
+  await expect(cards).toHaveCount(apps.length);
+
+  await filters.click();
+  await page.getByRole("button", { name: "デザイン", exact: true }).click();
+  await page.getByLabel("ランクで絞り込み").selectOption("A");
+  await page.getByLabel("並び替え").selectOption("score");
+  await search.fill("ReNote");
+  await expect(cards).toHaveCount(0);
+  await expect(page).toHaveURL("/#directory");
+  await menu.press("Enter");
+  await expect(search).toHaveValue("");
+  await expect(filters).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("heading", { level: 3 })).toHaveText(apps.map((app) => app.name));
+  await expect(page.getByLabel("並び替え")).toHaveValue("recommended");
 });
 
 test.describe("direct launch", () => {

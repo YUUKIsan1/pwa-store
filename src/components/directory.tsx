@@ -5,6 +5,7 @@ import { ArrowRight, Bookmark, Search, SearchX, SlidersHorizontal } from "lucide
 import { apps, categories, featuredSlug, type App } from "@/data/apps";
 import { filterApps } from "@/lib/directory";
 import { AppCard } from "./app-card";
+import { reopenDirectoryEvent } from "./directory-link";
 import { useBookmarks } from "./use-bookmarks";
 
 const tabs = ["おすすめ", "すべて", "保存済み"] as const;
@@ -26,14 +27,28 @@ export function Directory() {
   const filtersActive = category !== "すべて" || rank !== "all" || order !== "recommended";
   const removedIndex = useRef<number | null>(null);
 
-  // 詳細やバッジからの「アプリ一覧に戻る」と既存のブックマークは全件表示へ。
+  function clearFilters() {
+    setTerm("");
+    setCategory("すべて");
+    setRank("all");
+    setOrder("recommended");
+  }
+
+  // ヘッダーや詳細から一覧を開くときは、検索・絞り込みを解除して全件表示へ。
   useLayoutEffect(() => {
     function openDirectory() {
-      if (window.location.hash === "#directory") setTab("すべて");
+      if (window.location.hash !== "#directory") return;
+      clearFilters();
+      setFiltersOpen(false);
+      setTab("すべて");
     }
     openDirectory();
     window.addEventListener("hashchange", openDirectory);
-    return () => window.removeEventListener("hashchange", openDirectory);
+    window.addEventListener(reopenDirectoryEvent, openDirectory);
+    return () => {
+      window.removeEventListener("hashchange", openDirectory);
+      window.removeEventListener(reopenDirectoryEvent, openDirectory);
+    };
   }, []);
 
   useLayoutEffect(() => {
@@ -42,13 +57,6 @@ export function Directory() {
     removedIndex.current = null;
     document.getElementById(next ? `bookmark-${next.slug}` : "library-reset")?.focus();
   }, [results]);
-
-  function clearFilters() {
-    setTerm("");
-    setCategory("すべて");
-    setRank("all");
-    setOrder("recommended");
-  }
 
   function selectTab(next: Tab) {
     if (next !== "すべて" && window.location.hash === "#directory") {

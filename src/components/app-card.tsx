@@ -55,6 +55,7 @@ export function AppCard({ app, variant, saved, onSave }: CardProps) {
             </Link>
           </h3>
           <p className="mt-0.5 text-xs leading-5 text-balance text-muted sm:text-sm">{app.tagline}</p>
+          {!listing && <p className="mt-0.5 text-xs text-balance wrap-anywhere text-muted">{site}</p>}
         </div>
         <button
           id={`bookmark-${app.slug}`}
