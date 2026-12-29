@@ -131,6 +131,7 @@ test("overlong details are not silently truncated and checking the policy keeps 
   const policy = await popup;
   await expect(policy).toHaveURL("/policy");
   await expect(policy.getByRole("heading", { name: "安全基準・ポリシー" })).toBeVisible();
+  await expect(policy.getByText(/申請者がGitHubで公開Issueを作成すると、運営に申請が届きます/)).toBeVisible();
   await policy.close();
   await expect(listed(page)).toHaveValue("renote");
   await expect(reason(page)).toHaveValue("過剰権限");

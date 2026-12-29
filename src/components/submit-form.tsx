@@ -114,7 +114,7 @@ export function SubmitForm() {
           {href ? (
             <>
               <p role="status" className="text-sm leading-6 text-muted">
-                診断が完了しました。次の画面に入力内容と結果が引き継がれます。GitHubでIssueを作成すると内容が公開されます。
+                自動診断が完了しました。申請はまだ送信されていません。GitHubでIssueを作成すると申請内容が公開され、運営の確認待ちになります。
               </p>
               <a className="primary w-full" href={href} rel="noreferrer" target="_blank">
                 GitHubで申請内容を確認する
