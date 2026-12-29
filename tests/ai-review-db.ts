@@ -86,6 +86,10 @@ export async function reviewTrial(t: TestContext, owner: postgres.Sql, web: post
     const failed = await assist(reviewer, id, 2, 2, policy.model, async () => { throw Error("PRIVATE-ANSWER"); });
     assert.match(JSON.stringify(failed), /手動審査/);
     assert.doesNotMatch(JSON.stringify(failed), /PRIVATE/);
+    assert.deepEqual(await analyze(), failed);
+    const history = await aiCommand(reviewer, ["ai-history", id]);
+    assert.ok(Array.isArray(history));
+    assert.deepEqual(history.map((row) => [row.status, !!row.findings]), [["ready", true], ["ready", true], ["failed", false]]);
     assert.match(JSON.stringify(await analyze(3)), /上限/);
     assert.equal(calls, 2);
   });
@@ -101,8 +105,10 @@ export async function reviewTrial(t: TestContext, owner: postgres.Sql, web: post
     const budget = () => owner`select used from intake.budgets where bucket='ai-review'`;
     const before = await budget();
     let inferred = 0;
-    for (const [index, label] of ["試用パスワード", "APIキー", "アクセストークン"].entries()) {
-      const item = await seed(10 + index, label + "：SAMPLE-ONLY");
+    const labels = ["試用パスワード", "APIキー", "アクセストークン"];
+    const prefixes = labels.flatMap((label) => [label + "：", "【" + label + "】"]);
+    for (const [index, prefix] of prefixes.entries()) {
+      const item = await seed(10 + index, prefix + "SAMPLE-ONLY");
       const result = await assist(reviewer, item, 1, undefined, policy.model, async () => {
         inferred++;
         return answer;

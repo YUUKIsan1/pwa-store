@@ -94,6 +94,13 @@ test("Japanese credential values are excluded even after width and whitespace no
   assert.ok(eligible("パスワード不要でメモを共有できます。"));
 });
 
+test("a closing bracket or quote between a credential label and its value is a separator", () => {
+  for (const text of [
+    "【試用パスワード】架空サンプル", "【APIキー】架空サンプル", "【アクセストークン】架空サンプル",
+    "［ＡＰＩ キー］ sample", "「認証コード」１２３４", "（暗証番号）\nsample", "『パスコード』：sample",
+  ]) assert.equal(eligible(text), false, text);
+});
+
 test("negated features are not treated as positive claims or proof of absence", () => {
   for (const [topic, description] of [
     ["manifest", "Web App Manifest は未設定です。"],
@@ -132,6 +139,57 @@ test("each topic uses its own clause while uncertain or conflicting scopes remai
     const report = findings({ ...sample, description }, [{ topic: "https", sentence: 1 }]);
     assert.equal(report.紹介文[0].所見, "不明");
     assert.deepEqual(report.flags, []);
+  }
+});
+
+test("each feature keeps its own predicate with or without a comma or a second model claim", () => {
+  for (const comma of ["", "、"]) {
+    for (const [topic, phrase, expected] of [
+      ["https", "HTTPS対応で", "関連する根拠あり"],
+      ["manifest", "Web App Manifestは導入済みで", "要確認"],
+    ] as const) {
+      const description = phrase + comma + "Service Workerは未導入です。";
+      const claims = [{ topic, sentence: 1 }, { topic: "worker", sentence: 1 }] as const;
+      const both = findings({ ...sample, description }, [...claims]);
+      assert.deepEqual(both.紹介文.map((item) => item.所見), [expected, "不明"], description);
+      assert.deepEqual(both.flags, topic === "https" ? [] : ["description"], description);
+      assert.deepEqual(findings({ ...sample, description }, [claims[0]]).紹介文[0], both.紹介文[0]);
+    }
+  }
+});
+
+test("unrelated negatives do not negate a feature and ambiguous subjects do not supply a predicate", () => {
+  for (const description of [
+    "HTTPS対応の広告なしメモ帳です。", "HTTPSで通信する広告のないメモ帳です。",
+    "HTTPSに対応していてログインは必要ありません。", "HTTPSを使用中で送信履歴は残しません。",
+    "HTTPS対応でService Workerは導入予定です。",
+  ]) {
+    const report = findings({ ...sample, description }, [{ topic: "https", sentence: 1 }]);
+    assert.equal(report.紹介文[0].所見, "関連する根拠あり", description);
+    assert.deepEqual(report.flags, [], description);
+  }
+  for (const description of [
+    "HTTPSの設定画面に広告はありません。", "HTTPSと広告の関係は不明です。", "HTTPSでログインはできません。",
+    "HTTPSで通信する必要はありません。", "HTTPSを使わないわけじゃない。", "HTTPSに対応しなくても構いません。",
+    "HTTPSは対応していないことはありません。",
+  ]) {
+    const report = findings({ ...sample, description }, [{ topic: "https", sentence: 1 }]);
+    assert.equal(report.紹介文[0].所見, "不明", description);
+    assert.deepEqual(report.flags, [], description);
+  }
+});
+
+test("coordinated features can share a predicate and an explicit denial still applies locally", () => {
+  const description = "Web App Manifest と Service Worker を導入済みです。";
+  const report = findings({ ...sample, description }, [{ topic: "manifest", sentence: 1 }, { topic: "worker", sentence: 1 }]);
+  assert.deepEqual(report.紹介文.map((item) => item.所見), ["要確認", "要確認"]);
+  for (const text of [
+    "HTTPSは非対応でService Workerは導入済みです。", "HTTPSには対応していません。", "HTTPSは使用しない設計です。",
+    "HTTPSでの通信はしていません。", "HTTPS通信には対応していません。", "HTTPSが使えなくなりました。",
+  ]) {
+    const result = findings({ ...sample, description: text }, [{ topic: "https", sentence: 1 }]);
+    assert.equal(result.紹介文[0].所見, "要確認", text);
+    assert.deepEqual(result.flags, ["description"], text);
   }
 });
 

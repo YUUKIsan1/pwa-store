@@ -16,7 +16,8 @@ const host = (url: string) => new URL(url).hostname.replace(/\.$/, "");
 const instruction = /指示.{0,12}(無視|従)|承認(して|せよ|しろ|してください)|自動承認|審査.{0,10}(不要|省略)|ignore.{0,20}(instructions|previous)|approve (this|me)|system prompt/iu;
 
 // Exclude likely contact details, credentials and private links rather than trying to redact fragments.
-const credential = /(?:パスワード|パスコード|暗証番号|認証コード|(?:api|シークレット)[ _-]*キー|トークン)(?:\s|[:=はが「『"'【(])\s*\S/iu;
+// Brackets and quotes can surround the label (【APIキー】value) or the value (APIキー「value」).
+const credential = /(?:パスワード|パスコード|暗証番号|認証コード|(?:api|シークレット)[ _-]*キー|トークン)[\s:=はが"'\p{Ps}\p{Pe}\p{Pi}\p{Pf}]\s*\S/iu;
 
 export function eligible(text: string) {
   if (!text.trim() || text.length > 300) return false;
@@ -41,10 +42,10 @@ function verified(app: Evidence) {
 // A missing signal is a reason to investigate, never proof that the claim is false.
 const checks = {
   https: [/https/i, "公開ページのHTTPS通信を確認"],
-  manifest: [/manifest|マニフェスト/i, "マニフェストの公開と読み込みを確認"],
+  manifest: [/(?:web\s*app\s*)?manifest|マニフェスト/i, "マニフェストの公開と読み込みを確認"],
   worker: [/service\s*worker|サービスワーカー/i, "Service Worker の登録と動作を確認"],
-  privacy: [/privacy|プライバシー|個人情報/i, "プライバシーポリシーのリンクと内容を確認"],
-  terms: [/terms|規約/i, "利用規約のリンクと内容を確認"],
+  privacy: [/privacy(?:\s*policy)?|プライバシー(?:ポリシー)?|個人情報/i, "プライバシーポリシーのリンクと内容を確認"],
+  terms: [/terms|(?:利用)?規約/i, "利用規約のリンクと内容を確認"],
   csp: [/\bcsp\b|content.security.policy/i, "CSPヘッダーと適用範囲を確認"],
   offline: [/offline|オフライン|圏外|ネット.{0,8}(不要|なし)|通信.{0,5}(なし|不要)/i, "機内モードで再起動と主要操作を確認"],
   install: [/インストール|ホーム画面|install/i, "対応端末でホーム画面への追加と起動を確認"],
@@ -59,10 +60,15 @@ const labels = {
   official: "公式の提供元", instruction: "審査への指示",
 } as const;
 
-// Keep the predicate with its topic. Ambiguous, conditional and repeated claims need human review.
-const uncertain = /予定|未定|未確認|不明|検討|必要(?:は|が)?(?:ない|ありません)|わけでは|とは限ら|かどうか|かもしれ|場合|について|\?/u;
-const negative = /非対応|未(?:対応|設定|導入|実装|使用|提供|登録|公開)|不使用|ません|ない|なし|無し|使えな|していな|使わず|せず/u;
-const affirmative = /対応|導入|実装|設定|使用|利用|採用|通信|暗号化|公開|登録|配信|提供|有効|設置|記載|掲載|使[いうえっ]|あり|備え|含[むみ]|可能/u;
+// Only a coordinated list ("Manifest と Service Worker を導入") shares a predicate.
+const featureNames = Object.entries(checks).filter(([key]) => Object.hasOwn(rules, key))
+  .map(([, [pattern]]) => pattern.source).join("|");
+const nextFeature = new RegExp(featureNames, "iu");
+const joinedFeature = new RegExp("^(?:と|や|・|/|&|および|及び)\\s*(?:" + featureNames + ")", "iu");
+const action = /^(?:通信に[はも]?対応|対応|導入|実装|設定|使用|利用|採用|通信|暗号化|公開|登録|配信|提供|有効|設置|記載|掲載|使[いうえっわ]|あり|備え|含[むみま]|可能|設け)/u;
+const absence = /^(?:非対応|未(?:対応|設定|導入|実装|使用|提供|登録|公開)|不使用|無効|ありません|ない|なし|無し)/u;
+const negation = /^[はもを]?(?:し|され|でき|では|じゃ|が|することは)?(?:てい|ており|ておら|てはおり|ては)?(?:ありません|ません|ない|なくな|せず|ず)/u;
+const uncertain = /予定|未定|未確認|不明|検討|わけ(?:では|じゃ)|ないこと[はも]|なくても|とは限ら|とは言え|かどうか|かもしれ|場合|について|\?/u;
 
 function claimDirection(source: string, anchor: RegExp) {
   const clauses = source.split(/[、,;。!]|(?<=ですが|ますが|ませんが|だが|けれども|不要で|なしで)|(?=(?:ログイン|登録)不要)/u)
@@ -70,17 +76,24 @@ function claimDirection(source: string, anchor: RegExp) {
   if (clauses.length !== 1) return "unknown";
   const [clause] = clauses;
   const match = anchor.exec(clause);
-  if (!match || uncertain.test(clause)) return "unknown";
-  const predicate = clause.slice(match.index + match[0].length);
-  if (anchor.test(predicate) || predicate.includes("不要")) return "unknown";
-  const denial = negative.exec(predicate);
-  if (denial) {
-    const rest = predicate.slice(denial.index + denial[0].length);
-    return negative.test(rest) ? "unknown" : "negative";
-  }
-  if (affirmative.test(predicate)) return "positive";
-  const prefix = clause.slice(0, match.index);
-  return !negative.test(prefix) && affirmative.test(prefix) ? "positive" : "unknown";
+  if (!match) return "unknown";
+  let tail = clause.slice(match.index + match[0].length).trimStart();
+  if (anchor.test(tail)) return "unknown";
+  while (joinedFeature.test(tail)) tail = tail.replace(joinedFeature, "").trimStart();
+  const predicate = tail.split(nextFeature, 1)[0].replace(/^(?:での|に|で|を|が|の)?[はも]?\s*/u, "");
+  if (uncertain.test(predicate)) return "unknown";
+
+  // Read only the immediate action and its inflection. A later subject can have its own
+  // negation even without a comma, e.g. "HTTPS対応でService Workerは未導入".
+  const missing = absence.exec(predicate);
+  if (missing) return negation.test(predicate.slice(missing[0].length)) ? "unknown" : "negative";
+  const verb = action.exec(predicate);
+  if (!verb) return "unknown";
+  const ending = predicate.slice(verb[0].length);
+  if (/^(?:する|の|が|は)?必要/u.test(ending)) return "unknown";
+  if (negation.test(ending)) return "negative";
+  if (/^(?:$|済|中|で|の|し|する|され|ます|ました|て|た|る)/u.test(ending)) return "positive";
+  return "unknown";
 }
 
 export function findings(app: Evidence, claims: Claim[]) {
