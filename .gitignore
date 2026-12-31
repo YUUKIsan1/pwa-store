@@ -6,6 +6,7 @@
 next-env.d.ts
 .env*
 .vercel
+.neon
 .DS_Store
 *.log
 /playwright-report/

@@ -4,12 +4,11 @@
 
 ## 費用と通知方法
 
-小規模運用ではSupabaseのPostgreSQLと定期削除を組み合わせます。料金・上限は導入時にも確認してください。
+本番は [Neon Free の初期設定](neon.md) に従います。受付、掲載管理、期限処理を一括で設定した場合、下記の個別SQLを重ねて実行しません。
 
 | 候補 | 費用と判断材料 |
 | --- | --- |
-| [Supabase Free](https://supabase.com/pricing) | 月額0ドル、DB 500 MB。非稼働時の停止に注意。[Cron](https://supabase.com/docs/guides/cron/quickstart)で後述の削除処理を実行できるため第一候補です。 |
-| [Neon Free](https://neon.com/pricing) | 月額0ドル、プロジェクトごとに月100 CU時間。利用上限と定期処理の実行環境を別途確認します。 |
+| [Neon Free](https://neon.com/pricing) | プロジェクトごとに月100 CU時間。30分ごとの保守と、申請・照会時の期限確認を併用します。 |
 | ストア内での照会と運営の受付一覧 | 追加の配信費は0ドルです。運営が一覧を確認し、申請者は受付コードを使って進捗を照会します。 |
 | [Resend](https://resend.com/pricing) | 無料枠は月3,000通、日100通。初期段階では外部への連絡先の送信や不達時の再送管理を避けるため、自動メールは使いません。 |
 
@@ -23,8 +22,8 @@ grant pwa_intake to store_web;
 grant pwa_reviewer to store_operator;
 ```
 
-3. [Supabase Cron](https://supabase.com/docs/guides/cron/quickstart) で pg_cron を有効化し、所有者として [schedule.sql](../db/schedule.sql) を実行します。10分ごとに `intake.maintain()` が動くことをジョブ履歴で確認します。別のPostgreSQLでも同じ関数を定期実行してください。保守が止まった場合は受付を停止し、復旧時に未削除分を処理します。
-4. サーバー専用の `SUBMISSIONS_DATABASE_URL` に受付用接続URLを設定して再ビルドします。[トランザクションプーラー](https://supabase.com/docs/guides/database/connecting-to-postgres)を想定し、接続数はインスタンスごとに1、プリペアドステートメントは無効です。ローカル以外はサーバー証明書を検証します。審査担当者の端末だけに `REVIEW_DATABASE_URL` を設定します。審査用や所有者の接続情報はVercelに渡しません。
+3. `intake.maintain()` を定期実行し、ジョブ履歴で成功を確認します。常時稼働の PostgreSQL で pg_cron を使う場合は [schedule.sql](../db/schedule.sql) を利用できます。保守が止まった場合は受付を停止し、復旧時に未削除分を処理します。
+4. サーバー専用の `SUBMISSIONS_DATABASE_URL` に受付用接続URLを設定して再ビルドします。[トランザクションプーラー](https://neon.com/docs/connect/connection-pooling)を想定し、接続数はインスタンスごとに1、プリペアドステートメントは無効です。ローカル以外はサーバー証明書を検証します。審査担当者の端末だけに `REVIEW_DATABASE_URL` を設定します。審査用や所有者の接続情報はVercelに渡しません。
 5. テスト環境で申請、照会、審査、期限処理を通してから本番を有効化します。未設定時は受付APIが503を返し、Vercelでは送信前まで操作できます。カタログ閲覧や従来の公開診断は継続します。
 
 ### 旧版のスキーマを適用済みの場合
