@@ -5,23 +5,34 @@ import { lastCheck } from "../src/lib/directory";
 import { connect } from "../src/lib/intake-db";
 import { reassess, type Diagnose } from "../src/lib/review";
 
-const pauseReasons = ["availability", "destination", "safety", "verification"];
-const restoreReasons = ["resolved", "cleared"];
+export const pauseReasons = ["availability", "destination", "safety", "verification"] as const;
+export const restoreReasons = ["resolved", "cleared"] as const;
+export const listingConflict = "状態または版が変わっています。最新の履歴を確認してください。";
 
 export async function decideListing(
   db: postgres.Sql, app: App, version: number, action: "pause" | "restore", reason: string,
   confirm: (message: string) => Promise<boolean>, diagnose?: Diagnose,
 ) {
+  const prepared = await prepareListing(db, app, version, action, reason, diagnose);
+  if (typeof prepared === "string") return prepared;
+  if (!(await confirm(prepared.prompt))) return "取り消しました。";
+  return prepared.commit();
+}
+
+// Both interfaces must show the exact recheck that will be recorded on confirmation.
+export async function prepareListing(
+  db: postgres.Sql, app: App, version: number, action: "pause" | "restore", reason: string, diagnose?: Diagnose,
+) {
   const pause = action === "pause";
-  if (!(pause ? pauseReasons : restoreReasons).includes(reason)) return "理由の区分を確認してください。";
+  const choices: readonly string[] = pause ? pauseReasons : restoreReasons;
+  if (!choices.includes(reason)) return "理由の区分を確認してください。";
   const [prior] = await db`
     select version, paused from listing.decisions where slug = ${app.slug} order by version desc limit 1`;
-  const conflict = "状態または版が変わっています。最新の履歴を確認してください。";
-  if ((prior?.version ?? 0) !== version || (prior?.paused ?? false) === pause) return conflict;
+  if ((prior?.version ?? 0) !== version || (prior?.paused ?? false) === pause) return listingConflict;
 
   // Never hold a transaction open across a network call or operator prompt.
-  let checked = null;
-  let score = null;
+  let checked: string | null = null;
+  let score: number | null = null;
   let prompt = `${app.name}（${app.url}）を ${reason} で公開停止します。`;
   if (!pause) {
     const result = await reassess(app.url, diagnose);
@@ -36,11 +47,15 @@ export async function decideListing(
       "停止理由の解消、提供元、実機動作、権限、通報と公開記録を確認してください。",
     ].join("\n");
   }
-  if (!(await confirm(prompt))) return "取り消しました。";
-  const [row] = await db`
-    select listing.decide(${app.slug}, ${app.url}, ${version}, ${pause}, ${reason}, true, ${checked}, ${score}) as changed`;
-  if (!row.changed) return conflict;
-  return pause ? "公開を停止しました。" : "掲載を復旧しました。";
+  return {
+    prompt,
+    async commit() {
+      const [row] = await db`
+        select listing.decide(${app.slug}, ${app.url}, ${version}, ${pause}, ${reason}, true, ${checked}, ${score}) as changed`;
+      if (!row.changed) return listingConflict;
+      return pause ? "公開を停止しました。" : "掲載を復旧しました。";
+    },
+  };
 }
 
 async function main() {

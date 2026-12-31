@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>運営管理 | PWA Store</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div id="message" role="status"></div>
+  <div id="workspace" tabindex="-1">
+    <main>
+      <section class="panel focused">
+        <strong><i>P</i> PWA Store</strong>
+        <h1>運営管理にログイン</h1>
+        <p>この端末で管理画面を起動したときに表示されたコードを入力してください。</p>
+        <form method="post" autocomplete="off">
+          <label for="key">ワンタイムコード</label>
+          <input type="password" id="key" autocomplete="off" required>
+          <button class="primary" name="action" value="login">ログイン</button>
+        </form>
+        <small>コードは発行から5分間、1回だけ使えます。</small>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
