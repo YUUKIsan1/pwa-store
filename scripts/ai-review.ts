@@ -135,19 +135,21 @@ export async function stats(db: postgres.Sql) {
 
 export const aiHelp = "ai ID 版 / ai-retry ID 版 前回番号 / ai-history ID / ai-compare ID 番号 手動指摘 手動秒 補助あり秒 / ai-stats";
 
+export async function aiHistory(db: postgres.Sql, id: string) {
+  return await db<Run[]>`
+    select r.attempt, r.version, r.started_at, r.status, r.reviewer, r.policy, r.elapsed_ms,
+      r.input_tokens, r.output_tokens, r.findings, to_jsonb(c.manual_flags) as manual_flags, c.manual_seconds, c.assisted_seconds
+    from intake.ai_reviews r join intake.applications a on a.id=r.application_id
+    left join intake.ai_comparisons c using (application_id, attempt)
+    where a.id=${id} and a.created_at > now()-interval '30 days' order by r.attempt`;
+}
+
 export async function aiCommand(db: postgres.Sql, args: string[]) {
   const [command, id, version, value, alone, assisted] = args;
   try {
     if (command === "ai-stats" && args.length === 1) return await stats(db);
     if (!isCode(id)) return aiHelp;
-    if (command === "ai-history" && args.length === 2) {
-      return await db`
-        select r.attempt, r.version, r.started_at, r.status, r.reviewer, r.policy, r.elapsed_ms,
-          r.input_tokens, r.output_tokens, r.findings, to_jsonb(c.manual_flags) as manual_flags, c.manual_seconds, c.assisted_seconds
-        from intake.ai_reviews r join intake.applications a on a.id=r.application_id
-        left join intake.ai_comparisons c using (application_id, attempt)
-        where a.id=${id} and a.created_at > now()-interval '30 days' order by r.attempt`;
-    }
+    if (command === "ai-history" && args.length === 2) return await aiHistory(db, id);
     if (!/^[1-9]\d*$/.test(version)) return aiHelp;
     if (command === "ai-compare" && args.length === 6) {
       return await compare(db, id, Number(version), value, Number(alone), Number(assisted))

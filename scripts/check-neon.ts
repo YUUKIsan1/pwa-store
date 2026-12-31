@@ -12,6 +12,11 @@ const connections = {
 } as const;
 
 export async function checkLogin(db: postgres.Sql, purpose: Purpose, user: string) {
+  const row = await checkRole(db, purpose);
+  if (user !== logins[purpose] || row.login !== user || row.db_name !== "neondb") throw new Error();
+}
+
+export async function checkRole(db: postgres.Sql, purpose: Purpose) {
   const [, role, schema] = connections[purpose];
   const [row] = await db`
     select current_user as login, session_user as actor, current_database() as db_name,
@@ -23,9 +28,9 @@ export async function checkLogin(db: postgres.Sql, purpose: Purpose, user: strin
         and pg_has_role(current_user, oid, 'member')) as extra,
       rolsuper or rolcreaterole or rolcreatedb or rolreplication or rolbypassrls as elevated
     from pg_roles where rolname=current_user`;
-  if (user !== logins[purpose] ||
-      row?.login !== user || row.actor !== user || row.db_name !== "neondb" ||
+  if (!row || row.actor !== row.login ||
       !row.member || !row.allowed || row.extra || row.elevated) throw new Error();
+  return row;
 }
 
 async function main() {

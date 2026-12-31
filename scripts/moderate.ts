@@ -3,6 +3,7 @@ import { createInterface } from "node:readline/promises";
 import type postgres from "postgres";
 import { isCode, listingError, ownershipProof, reasons, stateLabels, type Application, type Reason, type Receipt } from "../src/lib/application";
 import { connect, consume } from "../src/lib/intake-db";
+import { CheckError } from "../src/lib/network";
 import { reassess, type Diagnose } from "../src/lib/review";
 import { aiCommand, aiHelp } from "./ai-review";
 
@@ -29,7 +30,9 @@ export async function decide(
   let evidence = null;
   let verified: Date | null = null;
   if (action === "approve") {
-    if (listingError(row.kind, row.url)) throw new Error("Listing changed");
+    if (listingError(row.kind, row.url)) {
+      throw new CheckError(409, "掲載状況が変わったため承認できません。掲載先と申請種別を確認してください。");
+    }
     await db.begin((tx) => consume(tx, "check", "reviewer"));
     const result = await reassess(row.url, diagnose);
     reason = result.reason;

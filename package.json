@@ -12,6 +12,7 @@
     "review": "node --import tsx scripts/review.ts",
     "listings": "node --import tsx scripts/listings.ts",
     "moderate": "node --import tsx scripts/moderate.ts",
+    "admin": "node --import tsx scripts/admin/server.ts",
     "trial:review": "node --import tsx scripts/trial-review.ts",
     "refresh": "node --import tsx scripts/refresh.ts",
     "benchmark:catalog": "NODE_ENV=production node --import tsx scripts/benchmark-catalog.tsx",

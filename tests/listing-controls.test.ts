@@ -5,14 +5,28 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { apps } from "../src/data/apps";
 import { connect } from "../src/lib/intake-db";
-import { guardedStatus, readPaused } from "../src/lib/listing-status";
+import { guardedStatus, indexPauses, readPaused } from "../src/lib/listing-status";
 import { filterApps, lastCheck, publishedIndex } from "../src/lib/directory";
-import { decideListing } from "../scripts/listings";
+import { decideListing, listingHistory } from "../scripts/listings";
 import { monitor as monitorListings, priorityReports, recordHealth } from "../scripts/listing-monitor";
 import { refresh, reviewOutput } from "../scripts/refresh";
 import checks from "../src/data/checks.json";
 
 const app = apps.find((item) => item.slug === "squoosh")!;
+
+test("a pause follows the slug across URL changes and identifies all other pauses on the same URL", () => {
+  const lookup = indexPauses([
+    { slug: "current", url: "https://previous.test/" },
+    { slug: "old-a", url: "https://example.test/" },
+    { slug: "old-b", url: "https://example.test" },
+  ]);
+  assert.deepEqual(lookup({ slug: "current", url: "https://example.test/" }),
+    { direct: true, related: ["old-a", "old-b"], paused: true });
+  assert.deepEqual(lookup({ slug: "old-a", url: "https://example.test/" }),
+    { direct: true, related: ["old-b"], paused: true });
+  assert.deepEqual(lookup({ slug: "other", url: "https://example.test/other" }),
+    { direct: false, related: [], paused: false });
+});
 
 test("a paused recommendation is absent from every search, including saved results", () => {
   const index = publishedIndex([app.slug]);
@@ -170,5 +184,31 @@ test("private listing review, read-only store and independent weekly monitor", {
     assert.deepEqual(log.map((row) => row.reason), ["safety", "resolved"]);
     assert.ok(log[1].checked_at && log[1].actor);
     assert.equal(log[1].score, lastCheck(app).score);
+  });
+
+  await t.test("related history includes only current sources and decisions for the matching URL", async () => {
+    const pause = async (slug: string, version: number, url: string) => {
+      const [row] = await operator`select listing.decide(${slug}, ${url}, ${version}, true, 'verification', true, null, null) as changed`;
+      assert.ok(row.changed);
+    };
+    const release = async (slug: string, version: number, url: string) => {
+      const [row] = await operator`select listing.decide(${slug}, ${url}, ${version}, false, 'resolved', true, clock_timestamp(), 90) as changed`;
+      assert.ok(row.changed);
+    };
+    const previous = "https://previous.test/";
+    await pause("old-a", 0, previous);
+    await release("old-a", 1, previous);
+    await pause("old-a", 2, app.url);
+    await pause("old-b", 0, app.url);
+    const { state, sources } = await listingHistory(operator, app);
+    assert.equal(state.direct, false);
+    assert.equal(state.paused, true);
+    assert.deepEqual([...sources.keys()], ["old-a", "old-b"]);
+    assert.deepEqual(sources.get("old-a")?.map((entry) => entry.version), [3]);
+    await release("old-a", 3, app.url);
+    assert.deepEqual([...(await listingHistory(operator, app)).sources.keys()], ["old-b"]);
+    await release("old-b", 1, app.url);
+    assert.equal((await listingHistory(operator, app)).sources.size, 0);
+    assert.deepEqual(await readPaused(reader), []);
   });
 });
