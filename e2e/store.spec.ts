@@ -149,10 +149,11 @@ test("clear search and category filters after an empty result, then switch insta
   await expect(page.getByRole("button", { name: "すべて" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("link", { name: "ReNoteの詳細" }).click();
   const panel = page.getByRole("tabpanel");
-  await expect(panel).toContainText("Safari");
+  await expect(panel).toContainText("Chrome");
   await page.getByRole("tab", { name: "Android Chrome" }).click();
   await expect(panel).toContainText("Chrome");
   await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("tab", { name: "iPhone Safari" })).toBeFocused();
   await expect(panel).toContainText("Safari");
 });
 

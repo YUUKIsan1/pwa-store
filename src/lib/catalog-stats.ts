@@ -6,8 +6,9 @@ export function todayJst() {
   return Math.floor((Date.now() + 9 * 3_600_000) / 86_400_000);
 }
 
-export function emptyStats(day: number) {
-  return { start: day, last: 0, days: 0, searches: 0, empty: 0, views: 0, clicked: 0, clicks: 0 };
+export function emptyStats(day: number, guides = false) {
+  return { start: day, last: 0, days: 0, searches: 0, empty: 0, views: 0, clicked: 0, clicks: 0,
+    ...(guides ? { guideViews: 0, guideClicks: 0 } : {}) };
 }
 type Stats = ReturnType<typeof emptyStats>;
 
@@ -15,7 +16,7 @@ export function parseStats(raw: string | null, day: number): Stats | null {
   if (!raw || raw.length > 512) return null;
   try {
     const parsed = JSON.parse(raw);
-    const stats = emptyStats(day);
+    const stats = emptyStats(day, parsed.guideViews !== undefined && parsed.guideClicks !== undefined);
     for (const key of Object.keys(stats) as (keyof Stats)[]) {
       if (!Number.isSafeInteger(parsed[key]) || parsed[key] < 0) return null;
       stats[key] = parsed[key];

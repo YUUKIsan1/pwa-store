@@ -271,7 +271,7 @@ test("source redirects use only the registered URL, including its query or fragm
   }
 });
 
-test("both source links on an already open detail respect suspension and restoration", async ({
+test("source and guide links on an already open detail respect suspension and restoration", async ({
   page, context, request, baseURL,
 }) => {
   const external: string[] = [];
@@ -284,6 +284,7 @@ test("both source links on an already open detail respect suspension and restora
     const links = {
       usage: page.getByRole("link", { name: /確認$/ }),
       screen: page.getByRole("link", { name: "画面の出典" }),
+      guide: page.getByRole("link", { name: "Squooshを開く" }),
     };
     for (const link of Object.values(links)) await expect(link).toBeVisible();
     await control("pause");
@@ -296,11 +297,11 @@ test("both source links on an already open detail respect suspension and restora
     expect(external).toEqual([]);
     await control("restore");
     for (const [kind, link] of Object.entries(links)) {
-      const href = `${launch}?source=${kind}`;
+      const href = kind === "guide" ? launch : `${launch}?source=${kind}`;
       await expect(link).toHaveAttribute("href", href);
       const response = await request.get(href, { maxRedirects: 0 });
       expect(response.status()).toBe(307);
-      expect(response.headers().location).toBe(new URL(app.url).href);
+      expect(response.headers().location).toBe(kind === "guide" ? app.url : new URL(app.url).href);
     }
   });
 });
@@ -365,6 +366,8 @@ test("a live suspension protects old launch links, deep links, OG and badges unt
       await expect(page.locator('link[rel="canonical"], meta[property="og:url"]')).toHaveCount(0);
       await expect(page.getByRole("heading", { name: /掲載を一時停止/ })).toBeVisible();
       await expect(page.getByRole("link", { name: "アプリを開く" })).toHaveCount(0);
+      await expect(page.locator("#install-guide")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "端末への追加方法" })).toHaveCount(0);
       await expect(page.getByText(/技術情報・診断結果|埋め込みコード/)).toHaveCount(0);
       await expect(page.locator("body")).not.toContainText(/squoosh.app|safety|resolved|Verified/);
     }

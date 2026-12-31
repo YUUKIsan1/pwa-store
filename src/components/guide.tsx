@@ -1,73 +1,135 @@
 "use client";
 
-import { useState } from "react";
-import { Compass, Globe, Share, EllipsisVertical, SquarePlus, Check } from "lucide-react";
+import { useState, useSyncExternalStore } from "react";
+import { ArrowUpRight, MonitorSmartphone } from "lucide-react";
+import { suggestGuide, type DesktopBrowser, type GuideChoice } from "@/lib/install-guide";
+import { useGuideStats } from "./use-guide-stats";
 
-const guides = [
-  {
-    label: "iOS Safari",
-    steps: [
-      [Compass, "Safariでアプリのサイトを開きます。"],
-      [Share, "共有ボタンをタップします。見当たらない場合はページメニューを開きます。"],
-      [SquarePlus, "「ホーム画面に追加」を選びます。"],
-      [Check, "「Webアプリとして開く」があればオンにして、「追加」をタップします。"],
-    ],
-  },
-  {
-    label: "Android Chrome",
-    steps: [
-      [Globe, "Chromeでアプリのサイトを開きます。"],
-      [EllipsisVertical, "右上のメニューをタップします。"],
-      [SquarePlus, "「ホーム画面に追加」または「インストールしてショートカットを作成」を選びます。"],
-      [Check, "「インストール」または「追加」をタップして画面の案内に従います。"],
-    ],
-  },
+const tabs = [
+  { id: "iphone", label: "iPhone", browser: "Safari" },
+  { id: "android", label: "Android", browser: "Chrome" },
+  { id: "pc", label: "PC", browser: "パソコン" },
+  { id: "other", label: "その他", browser: "通常起動" },
 ] as const;
 
-export function Guide() {
-  const [index, select] = useState(0);
+const instructions = {
+  iphone: [
+    "Safariで開き、ページメニューから「共有」を選びます。共有ボタンがあれば直接タップします。",
+    "「ホーム画面に追加」を選びます。見当たらない場合は「アクションを編集」を確認します。",
+    "「ウェブアプリとして開く」があればオンにし、名前を確認して「追加」をタップします。",
+  ],
+  android: [
+    "Chromeで開き、右上のメニュー（縦の3点）をタップします。",
+    "「ホーム画面に追加」または「インストールしてショートカットを作成」を選びます。",
+    "「インストール」があれば案内に従います。ショートカットの作成だけの場合は、サイトへのリンクが追加されます。",
+  ],
+  chrome: [
+    "Chromeで開き、アドレスバーのインストールアイコンを探します。",
+    "アイコンを選ぶか、右上のメニューから「キャスト、保存、共有」→「ページをアプリとしてインストール」を選びます。",
+    "名前と提供元を確認し、画面の案内に従います。",
+  ],
+  edge: [
+    "Edgeで開き、アドレスバーにアプリのインストールアイコンがあるか確認します。",
+    "表示されていればアイコンを選び、名前と提供元を確認して「インストール」を押します。",
+  ],
+  safari: [
+    "MacのSafariで開き、「ファイル」または共有ボタンから「Dockに追加」を選びます。",
+    "名前とアドレスを確認して「追加」を押します。macOS Sonoma 14以降の手順です。",
+  ],
+  other: [
+    "下のリンクからサイトを開きます。次回も使う場合はブラウザのブックマークに保存できます。",
+    "アプリ内のブラウザでは、メニューから外部ブラウザで開き、上のタブでそのブラウザの手順を選んでください。",
+  ],
+};
+
+const subscribe = () => () => {};
+function browserHint() {
+  return suggestGuide(navigator.userAgent, navigator.maxTouchPoints,
+    matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
+}
+
+type Props = { name: string; host: string; href: string };
+
+export function Guide({ name, host, href }: Props) {
+  const hint = useSyncExternalStore<GuideChoice>(subscribe, browserHint, () => "other");
+  const [choice, setChoice] = useState<GuideChoice>();
+  const active = choice ?? hint;
+  const desktop = active === "chrome" || active === "edge" || active === "safari";
+  const selected = desktop ? "pc" : active;
+  const { panel, click } = useGuideStats(selected !== "other");
+
+  function choose(id: typeof tabs[number]["id"]) {
+    const preferred = desktop ? active : hint === "edge" || hint === "safari" ? hint : "chrome";
+    setChoice(id === "pc" ? preferred : id);
+  }
+
   return (
-    <section className="surface p-5 sm:p-6">
-      <h2 className="text-lg font-bold">ホーム画面に追加</h2>
-      <p className="mt-1 text-xs leading-5 text-muted">一般的な手順です。表示は端末やサイトにより異なります。</p>
-      <div role="tablist" aria-label="端末とブラウザ" className="my-5 flex rounded-xl bg-mist p-1">
-        {guides.map(({ label }, i) => (
+    <section id="install-guide" aria-labelledby="guide-heading" tabIndex={-1} className="surface scroll-mt-4 p-4 sm:p-6">
+      <h2 id="guide-heading" className="flex items-center gap-2 text-lg font-bold">
+        <MonitorSmartphone size={21} className="text-brand" aria-hidden />端末への追加方法
+      </h2>
+      <p className="mt-2 text-sm leading-6">
+        <strong className="wrap-anywhere">{name}</strong> を開いてから、提供元のサイトで操作してください。
+        このページを追加すると PWA Store が開きます。
+      </p>
+      <div role="tablist" aria-label="端末とブラウザ" className="my-4 flex rounded-xl bg-mist p-1">
+        {tabs.map(({ id, label, browser }, i) => (
           <button
-            key={label}
+            key={id}
+            type="button"
             role="tab"
-            id={`tab-${i}`}
-            aria-controls="steps"
-            aria-selected={index === i}
-            tabIndex={index === i ? 0 : -1}
-            onClick={() => select(i)}
-            onKeyDown={(event) => {
-              if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+            id={`guide-${id}`}
+            aria-controls="guide-panel"
+            aria-selected={selected === id}
+            tabIndex={selected === id ? 0 : -1}
+            onClick={() => choose(id)}
+            onKeyDown={event => {
+              const next = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i + tabs.length - 1) % tabs.length,
+                Home: 0, End: tabs.length - 1 }[event.key];
+              if (next === undefined) return;
               event.preventDefault();
-              const next = event.key === "Home" ? 0 : event.key === "End" ? 1 : 1 - i;
-              select(next);
-              document.getElementById(`tab-${next}`)?.focus();
+              const target = tabs[next].id;
+              choose(target);
+              document.getElementById("guide-" + target)?.focus();
             }}
-            className="min-h-11 flex-1 rounded-lg text-[13px] font-bold text-muted aria-selected:bg-paper aria-selected:text-brand aria-selected:shadow-sm"
+            className="min-h-12 flex-1 rounded-lg text-xs font-bold text-muted aria-selected:bg-paper aria-selected:text-brand aria-selected:shadow-sm sm:text-sm"
           >
-            {label}
+            {label} <span className="block text-[11px] font-medium">{browser}</span>
           </button>
         ))}
       </div>
-      <div role="tabpanel" id="steps" aria-labelledby={`tab-${index}`} tabIndex={0}>
-        <ol className="space-y-5">
-          {guides[index].steps.map(([Icon, text], n) => (
-            <li key={n} className="flex items-start gap-3 text-sm leading-6">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-wash text-brand">
-                <Icon size={20} />
+      <div role="tabpanel" ref={panel} id="guide-panel" aria-labelledby={`guide-${selected}`} tabIndex={0}>
+        {desktop && (
+          <label className="mb-4 flex items-center gap-3 text-sm font-semibold">
+            ブラウザ
+            <select className="field flex-1" value={active} onChange={event => setChoice(event.target.value as DesktopBrowser)}>
+              <option value="chrome">Chrome</option>
+              <option value="edge">Edge</option>
+              <option value="safari">Safari（Mac）</option>
+            </select>
+          </label>
+        )}
+        <ol className="space-y-3">
+          {instructions[active].map((text, i) => (
+            <li key={text} className="flex items-start gap-3 text-sm leading-6">
+              <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-wash text-xs font-bold text-brand">
+                {i + 1}
               </span>
-              <span>
-                <b className="mr-2 text-brand">{n + 1}.</b>
-                {text}
-              </span>
+              {text}
             </li>
           ))}
         </ol>
+        {selected !== "other" && (
+          <p className="mt-4 text-xs leading-5 text-muted">
+            追加できるかはサイトと端末によります。項目がない場合はブラウザでそのまま使えます。
+          </p>
+        )}
       </div>
+      <a href={href} target="_blank" rel="noopener noreferrer" onClick={click}
+        className="mt-4 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-wash px-3 text-sm font-bold text-brand hover:bg-brand/15">
+        <span className="wrap-anywhere">{name}を開く</span><ArrowUpRight size={17} aria-hidden />
+      </a>
+      <p className="mt-2 text-center text-xs wrap-anywhere text-muted">{host} を新しいタブで開きます</p>
     </section>
   );
 }
