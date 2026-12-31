@@ -72,7 +72,7 @@ create table intake.budgets (
   used integer not null,
   primary key (expires_at, bucket)
 );
--- Schedule every 10 minutes. A terminated function must not leave a URL stuck in 'checking'.
+-- Run on a schedule. A terminated function must not leave a URL stuck in 'checking'.
 create function intake.maintain() returns void
 language sql set search_path = pg_catalog, pg_temp as $$
   update intake.applications set status = 'held', reason = 'unavailable', version = version + 1

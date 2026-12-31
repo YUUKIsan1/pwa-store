@@ -1,0 +1,32 @@
+\if :{?endpoint}
+\else
+  \set endpoint ''
+\endif
+\if :{?HOST}
+\else
+  \set HOST ''
+\endif
+\set tls_mode ''
+\getenv tls_mode PGSSLMODE
+
+-- Check the endpoint supplied to libpq as well as the server-side login.
+-- The test harness uses a local Unix socket inside a disposable container.
+select (
+  (:'endpoint' = 'local-test' and :'HOST' in ('', '/var/run/postgresql', '/tmp')
+      and inet_client_addr() is null)
+  or
+  (:'endpoint' ~ '^ep-[a-z0-9-]+\.[a-z0-9-]+(\.[a-z0-9-]+)?\.(aws|azure)\.neon\.tech$'
+    and :'endpoint' !~ '-pooler\.' and :'HOST' = :'endpoint'
+    and :'PORT' = '5432' and :'tls_mode' = 'verify-full')
+) as matching_target \gset
+\if :matching_target
+\else
+  do $$ begin raise exception 'Unexpected endpoint. Verify endpoint, host, port, PGSSLMODE and session login.'; end $$;
+\endif
+
+do $$
+begin
+  if current_database() <> 'neondb' or current_user <> 'neondb_owner' or session_user <> 'neondb_owner' then
+    raise exception 'Use the dedicated neondb database and owner login.';
+  end if;
+end $$;

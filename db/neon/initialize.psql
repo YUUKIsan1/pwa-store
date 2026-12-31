@@ -1,0 +1,33 @@
+-- Empty, dedicated Neon project only. Run with psql -X; never include a password here.
+\set ON_ERROR_STOP on
+\ir check-target.psql
+
+do $$
+begin
+  if exists (select from pg_namespace where nspname in ('intake','listing'))
+     or exists (select from pg_roles where rolname in (
+        'pwa_intake','pwa_reviewer','pwa_listing_reader','pwa_listing_operator','pwa_listing_monitor',
+        'store_intake','store_reviewer_01','store_reader','store_operator_01','store_monitor','store_maintenance'))
+     or exists (select from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                where n.nspname !~ '^pg_' and n.nspname <> 'information_schema'
+                  and c.relkind in ('r','p','v','m','f','S')
+                  and not exists (select from pg_depend d where d.classid = 'pg_class'::regclass
+                    and d.objid = c.oid and d.refclassid = 'pg_extension'::regclass and d.deptype = 'e')) then
+    raise exception 'Existing application objects found. Stop and inspect before continuing.';
+  end if;
+end $$;
+
+\ir ../001_intake.sql
+\ir ../002_listings.sql
+
+begin;
+-- After initialization, set a separate password for each login as described in docs/neon.md (初回のDB設定, step 3).
+create role store_intake login inherit in role pwa_intake;
+create role store_reviewer_01 login inherit in role pwa_reviewer;
+create role store_reader login inherit in role pwa_listing_reader;
+create role store_operator_01 login inherit in role pwa_listing_operator;
+create role store_monitor login inherit in role pwa_listing_monitor;
+create role store_maintenance login;
+\ir maintenance.sql
+\ir verify.sql
+commit;

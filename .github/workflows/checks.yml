@@ -30,6 +30,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - name: Rehearse Neon roles and expiry in an isolated PostgreSQL container
+        run: npm run test:neon
       - name: Test intake and listing controls with a disposable database
         env:
           SUBMISSIONS_TEST_URL: postgresql://postgres:ci-local-only@127.0.0.1:5432/pwa_test
