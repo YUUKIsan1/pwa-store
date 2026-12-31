@@ -176,6 +176,53 @@ test("restoring a collection keeps one measured search including later saves and
   }
 });
 
+test("collection IDs follow the filters and order actually restored without opening details", async ({ page }) => {
+  const posts: { type: string; view: string }[] = [];
+  await page.route("**/api/metrics", route => {
+    const message = route.request().postDataJSON();
+    if (message.entry === "new") posts.push(message);
+    return route.fulfill({ json: message.type === "join" ? { key: crypto.randomUUID() } : {} });
+  });
+  await page.goto("/policy");
+  await page.getByRole("checkbox", { name: /入口別の集計/ }).check();
+  await page.getByRole("button", { name: "同意して今回の全体集計に参加" }).click();
+  await expect(page.getByRole("button", { name: "全体集計を停止して記録を削除" })).toBeEnabled();
+
+  await page.goto("/discover/new");
+  const filters = page.getByRole("button", { name: "絞り込み", exact: true });
+  const saveCarbon = page.getByRole("button", { name: "Carbonを保存" });
+  await filters.click();
+  await page.getByRole("button", { name: "画像編集", exact: true }).click();
+  await expect(saveCarbon).toHaveCount(0);
+  posts.length = 0;
+  await expect.poll(() => posts.length).toBe(1);
+  await page.getByRole("link", { name: "すべてのアプリから探す" }).click();
+  await expect(page.getByRole("tab", { name: /すべて/ })).toHaveAttribute("aria-selected", "true");
+  await page.goBack();
+  await expect(saveCarbon).toBeVisible();
+  await expect.poll(() => posts.length).toBe(2);
+  await saveCarbon.click();
+  await expect.poll(() => posts.map(post => post.type)).toEqual(["view", "view", "save"]);
+  expect(posts[1].view).not.toBe(posts[0].view);
+  expect(posts[2].view).toBe(posts[1].view);
+
+  await filters.click();
+  const order = page.getByLabel("並び替え");
+  await order.selectOption("score");
+  await expect.poll(() => posts.length).toBe(4);
+  await page.reload();
+  await expect(order).toHaveValue("recommended");
+  await expect.poll(() => posts.length).toBe(5);
+  expect(posts[4].view).not.toBe(posts[3].view);
+  // Reloading the same default list must keep its ID, even for an immediate save.
+  await page.reload();
+  await page.getByRole("button", { name: "Squooshを保存" }).click();
+  await expect.poll(() => posts.at(-1)?.type).toBe("save");
+  expect(posts).toHaveLength(6);
+  expect(posts[5].view).toBe(posts[4].view);
+  expect(JSON.stringify(posts)).not.toMatch(/画像編集|score|recommended/);
+});
+
 test("a new participation starts a distinct view when returning to the same collection", async ({ page, context }) => {
   const views: string[] = [];
   const requests: string[] = [];

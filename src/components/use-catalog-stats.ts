@@ -37,6 +37,8 @@ export function useCatalogStats(view: DirectoryView, empty: boolean, enabled: bo
     let counted = false;
     let clicked = false;
     const listing = tab === "すべて";
+    // Keep the search text out of the sample. Editing it invalidates the ID in updateResults.
+    const filters = { category, rank, order, free, noLogin };
     let shared: { key: string; day: number; id: string } | undefined;
 
     function observe(event?: Action) {
@@ -45,13 +47,13 @@ export function useCatalogStats(view: DirectoryView, empty: boolean, enabled: bo
         const day = todayJst();
         const mode = !listing || (empty && !term) ? "visit" : empty ? "empty" : term ? "search" : "browse";
         if (shared?.key !== key) {
-          const prior = entry && scope ? collectionSample(scope, mode) : undefined;
+          const prior = entry && scope ? collectionSample(scope, mode, filters) : undefined;
           shared = prior && { key, id: prior.id, day: prior.day };
         }
         const repeat = !!shared;
         if (!shared || shared.day !== day) {
           shared = { key, day, id: shared?.id ?? crypto.randomUUID() };
-          if (entry && scope) saveCollectionSample(scope, mode, shared.id, day);
+          if (entry && scope) saveCollectionSample({ scope, mode, filters, id: shared.id, day });
           if (repeat && !event) return { type: "visit" };
         } else if (!event) {
           return null;

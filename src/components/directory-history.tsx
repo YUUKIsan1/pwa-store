@@ -75,15 +75,25 @@ export function trackCollectionScroll(path: string) {
   };
 }
 
-type CollectionSample = { scope: string; path: string; mode: Mode | "visit"; id: string; day: number };
+type CollectionFilters = Pick<DirectoryView, "category" | "rank" | "order" | "free" | "noLogin">;
+type CollectionSample = {
+  scope: string; path: string; mode: Mode | "visit"; filters: CollectionFilters; id: string; day: number;
+};
 
-export function collectionSample(scope: string, mode: CollectionSample["mode"]) {
-  const sample: CollectionSample | undefined = window.history.state?.collectionSample;
-  if (sample?.scope === scope && sample.path === window.location.pathname && sample.mode === mode) return sample;
+function sameFilters(a: CollectionFilters, b: CollectionFilters) {
+  return a.category === b.category && a.rank === b.rank && a.order === b.order &&
+    a.free === b.free && a.noLogin === b.noLogin;
 }
 
-export function saveCollectionSample(scope: string, mode: CollectionSample["mode"], id: string, day: number) {
-  const sample: CollectionSample = { scope, mode, id, day, path: window.location.pathname };
+export function collectionSample(scope: string, mode: CollectionSample["mode"], filters: CollectionFilters) {
+  const sample: CollectionSample | undefined = window.history.state?.collectionSample;
+  // Without a detail visit, a reload can reset filters while keeping the same history entry.
+  if (sample?.scope === scope && sample.path === window.location.pathname && sample.mode === mode &&
+      sample.filters && sameFilters(sample.filters, filters)) return sample;
+}
+
+export function saveCollectionSample(data: Omit<CollectionSample, "path">) {
+  const sample: CollectionSample = { ...data, path: window.location.pathname };
   window.history.replaceState({ ...window.history.state, collectionSample: sample }, "");
 }
 
@@ -110,8 +120,7 @@ export function updateResults(view: DirectoryView, changes: Partial<DirectoryVie
   const state = { ...window.history.state };
   if (!previous && !state.collectionSample) return;
   const next = { ...view, ...changes };
-  if (view.term.trim() !== next.term.trim() || view.category !== next.category || view.rank !== next.rank ||
-      view.order !== next.order || view.free !== next.free || view.noLogin !== next.noLogin || view.tab !== next.tab) {
+  if (view.term.trim() !== next.term.trim() || view.tab !== next.tab || !sameFilters(view, next)) {
     delete state.collectionSample;
   }
   if (previous) state.storeResults = { ...previous, ...changes };
