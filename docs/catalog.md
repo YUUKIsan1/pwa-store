@@ -1,16 +1,38 @@
 # カタログ拡充の確認記録
 
-## 公開中の10件と審査待ちの10件
+## #27 公開対象12件、審査待ち8件
 
-2026年12月29日（日本時間）に、掲載候補を5件ずつ2回に分けて調査した。新規10件の[用途・利用条件・操作記録](../catalog/pending/index.ts)、[初回診断](../catalog/pending/checks.json)、[アイコン](../catalog/pending/icons)は審査用に保管する。ストアの一覧、検索、詳細、バッジ、診断サンプル、掲載済み判定、週次診断の対象は既存10件のみ。審査用ファイルはリポジトリに含まれるため、非公開の申請内容や連絡先は置かない。
+2026年12月31日（日本時間）。[#26 の掲載停止・復旧](https://github.com/YUUKIsan1/pwa-store/pull/34)の本番反映後、候補を5件ずつ2回に分けて再診断した。運営が承認した Carbon と JS Paint の2件を1組で追加する。マージ前の本番は10件。残る8件は [審査用のデータ](../catalog/pending) に留める。
 
-既存10件も含めて公式サイト、アイコンの出典、診断の対象を照合した。[出典一覧](catalog-sources.json)には両方を記録している。既存10件のPNGは取得元とバイト単位で一致した。新規10件は公式ページやマニフェストのPNGを使った。個別の掲載許諾は取得していない。
+- 全行とも確認端末は Mac（Codex内ブラウザ）。表の操作ではログイン、課金、ブラウザの追加権限要求はなかった。スマートフォン実機、インストール、オフライン動作、通信内容、操作範囲外の権限は未確認。外部アプリの画面は転載しない。
+- [掲載先とアイコンの出典](catalog-sources.json)を照合。全10件ともHTTPSで開始・到達オリジンが一致し、掲載前の判定は運営の確認待ち。[審査時点の診断結果](https://github.com/YUUKIsan1/pwa-store/blob/e8f6762c9c8d721ce05aa7498d8cf25bd7024db4/catalog/pending/checks.json)を参照。PDF24 と regex101 ではHTTPSへの転送も今回検出した。
+- 通報は同日、当ストアのGitHub Issuesで未解決・解決済みともに件名を照合し、全候補で `【通報】` に該当するものが0件。別経路の報告は集計外。
 
-### 候補を公開する手順
+| 提供元・掲載先 | 点数 | Macで試した範囲 | 判断と根拠 |
+| --- | --- | --- | --- |
+| [Carbon](https://carbon.now.sh/) | 90 A | サンプルの配色をSetiからMonokaiに変更し、PNG出力メニューを表示。保存・共有は未実施 | **承認**。[公式の説明](https://carbon.now.sh/about)と一致。[アイコン](https://github.com/carbon-app/carbon/blob/main/public/static/brand/icon.png)は[MIT](https://github.com/carbon-app/carbon/blob/main/LICENSE)。無料・登録不要は配色とプレビューの範囲。 |
+| [JS Paint](https://jspaint.app/)（Isaiah Odhner） | 52 C | 空のキャンバスを塗りつぶし、「編集」→「元に戻す」で白に戻した | **承認**。[アイコン](https://github.com/1j01/jspaint/blob/master/images/icons/192x192.png)は[MIT](https://github.com/1j01/jspaint/blob/master/LICENSE.txt)。無料・登録不要は上記操作に限定。[作業内容のローカル保存と共同編集の公開範囲](https://jspaint.app/privacy)を確認。 |
+| [BentoPDF](https://www.bentopdf.com/) | 98 A | 「PDFの結合」で選択欄を表示。ファイル投入なし | **保留**。[規約第6節](https://www.bentopdf.com/terms)に画像の権利の記載あり。アイコンの転載条件とサンプルPDFでの出力を確認する。 |
+| [PDF24 Tools](https://tools.pdf24.org/ja/)（geek software GmbH） | 83 A | [画像の選択画面](https://tools.pdf24.org/ja/images-to-pdf)とサーバー処理の説明を確認。送信なし | **保留**。[利用規約](https://www.pdf24.org/en/terms-of-use)からアイコンの転載可否を判断できず。利用権の確認と公開用のテスト画像による変換確認が必要。 |
+| [Pomofocus](https://pomofocus.io/) | 75 B | 25分のタイマーを開始し、24分57秒で一時停止 | **保留**。[個人・非商用の利用条件](https://pomofocus.io/terms)を確認。ストアでのアイコン利用条件が未確認。 |
+| [StackEdit](https://stackedit.io/app)（[公式サイト](https://stackedit.io/)） | 67 B | Welcome fileと新規作成ボタンを確認。同期・公開は未実施 | **保留**。[Apache 2.0](https://github.com/benweet/stackedit/blob/master/LICENSE)と配布PNGの対応、商標の扱いを確認する。 |
+| [Desmos](https://www.desmos.com/scientific) | 32 D | 「9」→「自乗」で81を表示 | **保留**。[個人・教育利用の条件](https://www.desmos.com/terms)を確認。アイコンの転載条件と、自動検出できなかったアプリ名・起動先・表示モードの確認が必要。 |
+| [regex101](https://regex101.com/) | 78 B | 式 `cat` と例文 `one cat` で1件の一致を確認。公開保存なし | **保留**。[規約](https://support.regex101.com/legal/terms-and-conditions/)からアイコンの転載可否を判断できず。素材の利用条件を確認する。 |
+| [OpenStreetMap](https://www.openstreetmap.org/) | 85 A | 地図を拡大しレイヤー一覧を表示。位置情報は提供せず | **保留**。[商標方針の2.2、3.3.4](https://osmfoundation.org/wiki/Trademark_Policy)と[ロゴの表示条件](https://wiki.openstreetmap.org/wiki/File:Public-images-osm_logo.svg)を確認。ストア内の詳細へのリンクやバッジ選択画面での利用可否、帰属表示を整理する。 |
+| [Lichess](https://lichess.org/) | 74 B | [学ぶ](https://lichess.org/learn)でルークの問題を開始。対局なし | **保留**。[規約](https://lichess.org/terms-of-service)と[公式PNG](https://github.com/lichess-org/lila/blob/master/public/logo/lichess-favicon-192.png)を照合。[配布条件](https://github.com/lichess-org/lila/blob/master/COPYING.md)ではlichess.orgの紹介に限定。今回は運営の承認対象外。次回は駒を動かして判定まで確認する。 |
+
+### 追加した2件の注意点
+
+- Carbon は外部スクリプトに Google Tag Manager の参照を検出。CSPと security.txt は未確認。入力には公開できるコードを使う。
+- JS Paint はHSTS、CSP、X-Content-Type-Options、Referrer-Policy、埋め込み制限、Service Worker、security.txt、利用規約の自動検出に至らなかった。操作確認は空のキャンバスで実施。共同編集は試していない。
+- アイコンは各公式リポジトリのファイルとGitのオブジェクトIDが一致した。無改変で掲載し、[Carbon](../public/licenses/carbon.txt) と [JS Paint](../public/licenses/jspaint.txt) の著作権表示・許諾文を同梱してストアのポリシーからリンクする。
+- `npm run refresh` は12件中、新規2件のみ差分、再確認0件。下記の検索12例で該当なしは11例から10例になり、「ドット絵を描きたい」が解消。「コードを画像にしたい」も別途確認した。
+
+## 候補を公開する手順
 
 1. [掲載前の手順](../README.md#掲載と週次の再診断)に従って再診断し、運営が提供元・紹介内容・実機での動作・権限・通報・素材の利用条件を確認する。確認日、根拠、承認または保留の判断を候補ごとにPRへ記録する。
 2. 承認された候補について、下記の公開用データに紹介文、利用条件、操作記録、開始手順を移し、アイコンを `public/apps/<slug>.png` に移す。同じ候補の審査用データを取り除く。保留中の候補は `catalog/pending` に残す。
-3. `npm run refresh` で公開用の診断記録を作成し、診断先と結果を確認する。`npm test` とビルド後の `npm run test:e2e` で公開範囲を検証する。
+3. `npm run refresh` で公開用の診断記録を作成し、診断先と結果を確認する。`npm test` とビルド後の `npm run test:e2e` で公開範囲を検証する。ローカルのテスト用DBを使い `npm run test:listings` で掲載停止中と審査待ちの起動制限も確認する。
 
 次の記録はすべて同じ slug で照合できる。
 
@@ -18,7 +40,13 @@
 - [料金・ログイン条件の対象、出典、日付](../src/data/usage.ts) と [試した操作、端末、画面の出典](../src/data/app-details.ts)
 - [診断日時、開始・到達オリジン、合格項目と根拠](../src/data/checks.json)。週次更新後の診断日は各アプリの checkedAt を参照する。
 
-### 今回の確認範囲
+## #15 初回調査時の記録（公開10件、審査待ち10件）
+
+2026年12月29日（日本時間）に、掲載候補を5件ずつ2回に分けて調査した。[当時の候補10件](https://github.com/YUUKIsan1/pwa-store/tree/a74df9561dc666b0d1799998eaf9d31783cc2903/catalog/pending)の用途・利用条件・操作記録・初回診断・アイコンを審査用に保管した。ストアの一覧、検索、詳細、バッジ、診断サンプル、掲載済み判定、週次診断の対象は既存10件のみ。審査用ファイルはリポジトリに含まれるため、非公開の申請内容や連絡先は置かない。
+
+既存10件も含めて公式サイト、アイコンの出典、診断の対象を照合した。[出典一覧](catalog-sources.json)には両方を記録している。既存10件のPNGは取得元とバイト単位で一致した。新規10件は公式ページやマニフェストのPNGを使った。個別の掲載許諾は取得していない。
+
+### 初回の確認範囲
 
 以下はCodexがMacの内蔵ブラウザで試した結果。10件とも認証なしで記載の画面を確認した。登録と料金は確認できた範囲だけ掲載する。新しいスクリーンショットはストアに転載せず、詳細には使い始めの手順を掲載。スマートフォン実機の動作、オフライン利用、実際の通信内容、要求され得る権限は未検証。運営による通報照合と最終承認は未実施で、全件が公開前のレビュー対象。
 
@@ -37,7 +65,7 @@
 
 Desmos ではHTTPS、HTTPからの転送、外部スクリプトの検査、マニフェストの取得、アイコンを検出。ヘッダーやマニフェストの一部など未検出の項目を公開前に確認する。点数による自動承認や自動停止は行わない。
 
-## 検索で見つからなかった用途
+### 検索で見つからなかった用途
 
 拡充前の10件でヒットしなかった12例を、公開用の10件と、審査待ちを合わせたテスト用の20件で比較した。対象は開発用に選んだ例で実際の利用者の検索語は取得していない。
 
@@ -47,7 +75,7 @@ Desmos ではHTTPS、HTTPからの転送、外部スクリプトの検査、マ�
 
 この12例で検索結果が0件になるのは、公開用の10件で11例、候補を含めた20件で3例だった。もともと0件だった例だけを選んだため、ストア全体の改善率には使えない。
 
-## 100件を想定した負荷の確認
+### 100件を想定した負荷の確認
 
 `npm run benchmark:catalog` で外部通信なしに再現できる。Node.js 24.22.1 のローカル実行例。公開用の10件を繰り返して20件と100件相当の負荷を模擬した。時間はミリ秒単位。
 

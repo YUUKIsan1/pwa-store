@@ -75,6 +75,19 @@ test("each listing shows its destination and offers separate detail, save and la
   expect(wraps).toEqual([]);
 });
 
+test("policy links to the original MIT notices for the new icons", async ({ page, request }) => {
+  await page.goto("/policy");
+  for (const [name, slug, author] of [["Carbon", "carbon", "Carbon"], ["JS Paint", "jspaint", "Isaiah Odhner"]]) {
+    const path = `/licenses/${slug}.txt`;
+    await expect(page.getByRole("link", { name: name + " の著作権表示とMITライセンス" })).toHaveAttribute("href", path);
+    const response = await request.get(path);
+    expect(response.status()).toBe(200);
+    const notice = await response.text();
+    expect(notice).toContain("Copyright (c) 2022 " + author);
+    expect(notice).toContain("Permission is hereby granted");
+  }
+});
+
 test("pending listings cannot be opened or embedded through public routes", async ({ request, page }) => {
   await page.goto("/#directory");
   await expect(page.getByRole("article")).toHaveCount(initialCount);
