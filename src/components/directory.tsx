@@ -1,14 +1,16 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, Bookmark, Check, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
 import { featuredSlug, type App } from "@/data/apps";
 import { filterApps, pageSize, publishedIndex } from "@/lib/directory";
+import { selectApps, type Collection } from "@/lib/discovery";
 import { AppCard } from "./app-card";
-import { currentResults, forgetResults, rememberResults, updateResults, type DirectoryView } from "./directory-history";
+import { currentResults, forgetResults, rememberResults, trackCollectionScroll, updateResults, type DirectoryView } from "./directory-history";
 import { openDirectoryEvent } from "./directory-link";
 import { useCatalogStats } from "./use-catalog-stats";
 import { useBookmarks } from "./use-bookmarks";
+import { ListingVisible } from "./listing-history";
 
 const tabs = ["おすすめ", "すべて", "保存済み"] as const;
 const defaults = {
@@ -20,20 +22,25 @@ const conditions = [
 ] as const;
 const picks = ["excalidraw", "photopea", featuredSlug] as const satisfies readonly App["slug"][];
 
-export function Directory({ paused, guarded, children, metricsEnabled = false }: {
-  paused: string[]; guarded: boolean; children?: ReactNode; metricsEnabled?: boolean;
+export function Directory({ paused, guarded, children, collection, metricsEnabled = false }: {
+  paused: string[]; guarded: boolean; children?: ReactNode; collection?: Collection; metricsEnabled?: boolean;
 }) {
-  const catalog = useMemo(() => publishedIndex(paused), [paused]);
+  const catalog = useMemo(() => {
+    const published = publishedIndex(paused);
+    return collection ? selectApps(collection, published) : published;
+  }, [paused, collection]);
   const categories = [...new Set(catalog.map(({ app }) => app.category))];
   const { saved: bookmarks, toggle, temporaryOnly } = useBookmarks();
   // Keep suspended bookmarks on disk so that restoration doesn't lose a user's saved app.
   const saved = new Set([...bookmarks].filter((slug) => !paused.includes(slug)));
-  const [view, setView] = useState<DirectoryView>({ ...defaults, tab: "おすすめ", filtersOpen: false });
+  const [view, setView] = useState<DirectoryView>({ ...defaults, tab: collection ? "すべて" : "おすすめ", filtersOpen: false });
   const { tab, term, category, rank, order, filtersOpen, limit = pageSize } = view;
   const library = tab === "保存済み";
   const emptyLibrary = library && saved.size === 0;
   const results = filterApps({ ...view, saved: library ? saved : undefined }, catalog);
-  const activity = useCatalogStats(view, results.length === 0, metricsEnabled);
+  const listingVisible = useContext(ListingVisible);
+  const collectionPath = collection?.path;
+  const activity = useCatalogStats(view, results.length === 0, metricsEnabled && catalog.length > 0, listingVisible, collection?.entry);
   const visible = results.slice(0, limit);
   const remaining = results.length - visible.length;
   const cover = tab === "おすすめ" && results.find((app) => app.slug === "squoosh");
@@ -50,18 +57,19 @@ export function Directory({ paused, guarded, children, metricsEnabled = false }:
   const removedIndex = useRef<number | null>(null);
 
   function update(changes: Partial<DirectoryView>) {
-    updateResults(changes);
+    updateResults(view, changes);
     setView((previous) => ({ ...previous, ...changes }));
   }
 
   // 詳細からの履歴移動は復元し、ヘッダーと直リンクからは全件を表示する。
   useLayoutEffect(() => {
     function openDirectory() {
+      if (collectionPath) return;
       forgetResults();
       setView({ ...defaults, tab: "すべて", filtersOpen: false });
     }
     function syncHistory() {
-      if (window.location.pathname !== "/") return;
+      if (window.location.pathname !== (collectionPath ? "/discover/" + collectionPath : "/")) return;
       const restored = currentResults();
       if (restored) setView(restored);
       else if (window.location.hash === "#directory") openDirectory();
@@ -75,7 +83,11 @@ export function Directory({ paused, guarded, children, metricsEnabled = false }:
       window.removeEventListener("hashchange", syncHistory);
       window.removeEventListener(openDirectoryEvent, openDirectory);
     };
-  }, []);
+  }, [collectionPath]);
+
+  useLayoutEffect(() => {
+    if (collectionPath && listingVisible) return trackCollectionScroll("/discover/" + collectionPath);
+  }, [collectionPath, listingVisible]);
 
   useLayoutEffect(() => {
     if (firstNewCard.current) {
@@ -108,17 +120,17 @@ export function Directory({ paused, guarded, children, metricsEnabled = false }:
   return (
     <section id="directory" aria-labelledby="directory-heading" className="pt-5 md:pt-10">
       <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
-        <h1 id="directory-heading" className="text-[23px] leading-snug font-extrabold tracking-[-.04em] md:text-[32px]">
+        {!collection && <h1 id="directory-heading" className="text-[23px] leading-snug font-extrabold tracking-[-.04em] md:text-[32px]">
           すぐに使えるWebアプリ
-        </h1>
-        <div className="flex min-w-0 gap-2 lg:w-1/2">
+        </h1>}
+        <div className={collection ? "mb-4 flex w-full min-w-0 gap-2" : "flex min-w-0 gap-2 lg:w-1/2"}>
           <label className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl bg-mist px-3.5 focus-within:ring-2 focus-within:ring-brand max-[360px]:gap-1.5 max-[360px]:px-2">
             <Search size={19} className="text-muted" aria-hidden />
             <input
               id="directory-search"
               type="search"
               aria-label="アプリを検索"
-              placeholder="写真を軽くしたい、図を描きたい…"
+              placeholder={collection ? "この一覧から検索" : "写真を軽くしたい、図を描きたい…"}
               value={term}
               onChange={(event) => searchCatalog({ term: event.target.value })}
               className="min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-sm focus-visible:outline-none max-[360px]:placeholder:text-xs"
@@ -137,7 +149,7 @@ export function Directory({ paused, guarded, children, metricsEnabled = false }:
           </button>
         </div>
       </div>
-      <div role="tablist" aria-label="マイライブラリ" className="mt-2 mb-4 flex justify-between gap-1 border-b border-line sm:mt-4 sm:mb-6 sm:justify-start sm:gap-8">
+      {!collection && <div role="tablist" aria-label="マイライブラリ" className="mt-2 mb-4 flex justify-between gap-1 border-b border-line sm:mt-4 sm:mb-6 sm:justify-start sm:gap-8">
         {tabs.map((label, index) => (
           <button
             type="button"
@@ -164,9 +176,9 @@ export function Directory({ paused, guarded, children, metricsEnabled = false }:
             )}
           </button>
         ))}
-      </div>
+      </div>}
       <div id="directory-filters" hidden={!filtersOpen} className="mb-5 rounded-2xl bg-mist p-4">
-        <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="カテゴリ">
+        {(!collection || categories.length > 1 || category !== "すべて") && <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="カテゴリ">
           {["すべて", ...categories].map((label) => (
             <button
               type="button"
@@ -178,7 +190,7 @@ export function Directory({ paused, guarded, children, metricsEnabled = false }:
               {label}
             </button>
           ))}
-        </div>
+        </div>}
         <div role="group" aria-label="利用条件" className="mb-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
           {conditions.map(([key, label]) => (
             <button
@@ -215,7 +227,7 @@ export function Directory({ paused, guarded, children, metricsEnabled = false }:
               onChange={(event) => searchCatalog({ order: event.target.value === "score" ? "score" : "recommended" })}
               className="min-h-11 min-w-0 rounded-lg border border-line bg-mist px-2 text-sm font-medium text-ink sm:w-48"
             >
-              <option value="recommended">おすすめ順</option>
+              <option value="recommended">{collection?.entry === "new" ? "掲載日の新しい順" : "おすすめ順"}</option>
               <option value="score">安全スコア順</option>
             </select>
           </label>
@@ -241,7 +253,7 @@ export function Directory({ paused, guarded, children, metricsEnabled = false }:
           ))}
         </div>
       )}
-      <div id="library-panel" role="tabpanel" aria-labelledby={`library-tab-${tabs.indexOf(tab)}`}>
+      <div id="library-panel" role={collection ? undefined : "tabpanel"} aria-labelledby={collection ? undefined : `library-tab-${tabs.indexOf(tab)}`}>
         {temporaryOnly ? (
           <p role="alert" className="mb-4 text-sm text-amber-700 dark:text-amber-300">
             ブラウザに保存できないため、変更はこの画面でのみ有効です。
@@ -284,7 +296,9 @@ export function Directory({ paused, guarded, children, metricsEnabled = false }:
                   guarded={guarded}
                   variant="listing"
                   onLaunch={() => activity({ type: "click", slug: app.slug })}
-                  onDetails={() => rememberResults(view, app.slug)}
+                  showDates={collection?.entry === "new"}
+                  reason={collection?.reasons?.[app.slug]}
+                  onDetails={() => rememberResults(view, app.slug, !!collection)}
                   saved={saved.has(app.slug)}
                   onSave={(keyboard) => {
                     if (library && keyboard) removedIndex.current = index;
@@ -307,7 +321,9 @@ export function Directory({ paused, guarded, children, metricsEnabled = false }:
             )}
           </>
         )}
-        {!results.length && (
+        {collection && !catalog.length ? (
+          <p className="rounded-2xl bg-mist p-6 text-center text-sm">現在、この一覧で公開中のアプリはありません。</p>
+        ) : !results.length && (
           <div className="rounded-2xl border border-line p-8 text-center">
             {emptyLibrary ? (
               <Bookmark className="mx-auto mb-3 text-brand" size={32} aria-hidden />

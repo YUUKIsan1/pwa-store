@@ -1,7 +1,7 @@
 import { apps } from "../../src/data/apps";
 import { lastCheck } from "../../src/lib/directory";
 import { rate } from "../../src/lib/catalog-stats";
-import { periodLabel } from "../../src/lib/metrics";
+import { entryLabels, periodLabel, type Entry } from "../../src/lib/metrics";
 import { listingHistory, listingStates, pauseReasons, prepareListing, restoreReasons, type ListingEvent } from "../listings";
 import { Back, Refusal, time, versionOf, type Confirm, type Context, type Input } from "./shared";
 
@@ -21,17 +21,23 @@ function Events({ entries }: { entries: ListingEvent[] }) {
 async function trends(db: Context["db"]) {
   const [schema] = await db`select to_regnamespace('metrics') is not null as installed`;
   if (!schema.installed) return null;
+  const [discovery] = await db`select to_regclass('metrics.entry_summary') is not null as installed`;
   const rows = await db`
     select start_day - date '1970-01-01' as day, browsers, returning_browsers, savers,
-      returning_savers, searches, empty_searches, views, clicked, saved
-    from metrics.summary order by start_day`.catch(() => null);
+      returning_savers, searches, empty_searches, views, clicked, saved, source
+    from (
+      select *, 'home' as source from metrics.summary
+      ${discovery.installed ? db`union all select * from metrics.entry_summary` : db``}
+    ) reports order by day,source`.catch(() => null);
   if (!rows) return null; // Optional migration. A missing report cannot block a suspension.
   return <details className="panel">
     <summary>利用状況の比較（28日ごと）</summary>
     <p>参加ブラウザが30以上の確定期間を表示します。再訪は同じ期間の別の日、保存後の再訪は初回保存の翌日以降の利用です。</p>
+    {discovery.installed && <p>新着・用途別特集・カテゴリは追加同意のある参加者だけが対象です。再訪は同じ種類の入口への再訪です。入口間で参加者が重複するため合算できません。</p>}
     {!rows.length && <p>基準にできる実測値はまだありません。</p>}
-    {rows.map((row, i) => <div className="event" key={row.day}>
-      <strong>{!i && "比較基準　"}{periodLabel(row.day)}</strong>
+    {rows.map(row => <div className="event" key={row.day + row.source}>
+      <strong>{row === rows.find(item => item.source === row.source) && "比較基準　"}{periodLabel(row.day)}
+        {"　"}{row.source === "home" ? "トップ（一覧は「すべて」）" : entryLabels[row.source as Entry]}</strong>
       <div>検索0件率　{rate(row.empty_searches, row.searches)}</div>
       <div>一覧の「試す」クリック率　{rate(row.clicked, row.views)}</div>
       <div>一覧の保存率　{rate(row.saved, row.views)}</div>

@@ -15,8 +15,10 @@ export function periodLabel(start: number) {
 }
 
 export type Mode = "browse" | "search" | "empty";
+export const entryLabels = { new: "新着", feature: "用途別特集", category: "カテゴリ" } as const;
+export type Entry = keyof typeof entryLabels;
 export type Sample =
   | { type: "visit" }
   | { type: "view"; view: string; mode: Mode }
   | { type: "click" | "save"; view: string; mode: Mode; slug: string };
-export type Message = { type: "join"; start: number } | ((Sample | { type: "delete" }) & { key: string });
+export type Message = { type: "join"; start: number } | { type: "delete"; key: string } | (Sample & { key: string; entry?: Entry });

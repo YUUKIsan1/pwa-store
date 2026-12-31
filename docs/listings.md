@@ -59,4 +59,4 @@ quit
 
 ## テスト
 
-[Checks](../.github/workflows/checks.yml) と同じ使い捨てのローカル PostgreSQL を使用します。テストは履歴を書き込むため、本番用の接続情報は使用しません。`npm test` は `SUBMISSIONS_TEST_URL` で権限・履歴・競合・監視を確認します。`LISTINGS_REQUIRED=1 npm run build` の後、`LISTINGS_TEST_URL`（テスト管理用）と `LISTINGS_DATABASE_URL`（読み取り用）、`METRICS_DATABASE_URL`（004の集計用）を分けて `npm run test:listings` を実行します。掲載先の再診断は模擬応答です。
+[Checks](../.github/workflows/checks.yml) と同じ使い捨てのローカル PostgreSQL を使用します。テストは履歴を書き込むため、本番用の接続情報は使用しません。`npm test` は `SUBMISSIONS_TEST_URL` で権限・履歴・競合・監視を確認します。`LISTINGS_REQUIRED=1 npm run build` の後、`LISTINGS_TEST_URL`（テスト管理用）と `LISTINGS_DATABASE_URL`（読み取り用）、`METRICS_DATABASE_URL`（004の集計用）を分け、005も適用して `METRICS_DISCOVERY=1 npm run test:listings` を実行します。掲載先の再診断は模擬応答です。

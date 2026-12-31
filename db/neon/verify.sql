@@ -88,6 +88,15 @@ begin
     end if;
 
     if metrics_installed then
+      if to_regclass('metrics.entry_visits') is not null then
+        if has_function_privilege(account.login_name,'metrics.record_entry(text,text,text,uuid,text)','execute')
+              <> (account.group_name='pwa_metrics')
+           or has_function_privilege(account.login_name,'metrics.close_catalog_periods()','execute')
+           or has_table_privilege(account.login_name,'metrics.entry_summary','select')
+              <> (account.group_name='pwa_listing_operator') then
+          raise exception 'Unexpected discovery privileges for %', account.login_name;
+        end if;
+      end if;
       if has_schema_privilege(account.login_name,'metrics','create')
          or has_schema_privilege(account.login_name,'metrics','usage')
             <> (account.group_name in ('pwa_metrics','pwa_listing_operator'))
