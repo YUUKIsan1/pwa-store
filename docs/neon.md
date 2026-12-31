@@ -98,4 +98,4 @@ psql -X -W -v endpoint="$NEON_DIRECT_HOST" -v cutover_epoch="${CUTOVER_EPOCH:?}"
 3. 復元先に自動削除期限がないことを確認し、[デフォルトブランチに設定](https://neon.com/docs/manage/branches#set-a-branch-as-default)します。デプロイ先の制限は維持します。同じプロジェクトで `NEON_BRANCH_ID` と `NEON_DIRECT_HOST` を復元先に更新し、上表の6つのURLをすべて復元先用に再設定します。各担当が用途別の接続点検を行います。Web の設定は再開確認が済むまで公開しません。
 4. [子ブランチが継承したトリガーは初期状態で無効です](https://neon.com/docs/compute/functions/triggers/overview#triggers-and-branching)。復元先の `MAINTENANCE_DATABASE_URL` で上記の保守処理を再デプロイします。復元先の `expiry` が有効で次回実行時刻があり、旧ブランチでは無効のままであることを確認します。
 5. 復元先で「受付開始・再開の確認」を実施します。失敗時は停止を維持し、対象ブランチ・保守用URL・配信履歴を確認します。成功後に Web を再ビルドし、「切り替えと復旧」の手順1〜3に沿って受付・照会、起動制御と週次監視を再確認します。
-6. 旧ブランチへのアプリ接続は停止したままにします。旧側に申請データを保持する間も30日の保存期限が適用されるため、旧ホスト専用の定期処理で `select intake.maintain();` を実行し、期限切れデータの削除を継続します。復元先の保守設定は流用しません。
+6. 旧ブランチへのアプリ接続と旧 `expiry` は停止したままにします。旧側に申請データを保持する間も30日の保存期限を守るため、手順1で控えた旧ホストだけに直接接続する定期処理を使います。旧側の `store_maintenance` で30分ごとに `select intake.run_maintenance();` を実行します。旧DBの所有者が処理の成功と `intake.maintenance.last_success` の更新を確認します。旧側の成功記録は復元先の再開判定には使いません。

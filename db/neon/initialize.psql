@@ -21,7 +21,7 @@ end $$;
 \ir ../002_listings.sql
 
 begin;
--- No password or shared administrator credential. Set individual passwords with \password later.
+-- After initialization, set a separate password for each login as described in docs/neon.md (初回のDB設定, step 3).
 create role store_intake login inherit in role pwa_intake;
 create role store_reviewer_01 login inherit in role pwa_reviewer;
 create role store_reader login inherit in role pwa_listing_reader;
