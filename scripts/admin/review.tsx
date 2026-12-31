@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { isCode, reasons, stateLabels, type Application, type Receipt } from "../../src/lib/application";
 import type { reassess } from "../../src/lib/review";
+import { CheckError } from "../../src/lib/network";
 import { decide } from "../moderate";
 import { aiCommand, aiHistory } from "../ai-review";
 import { policy, sentences } from "../review-model";
@@ -133,7 +134,13 @@ export async function review({ db, diagnose, resolve }: Context, input: Input, c
           : <p>{action === "hold" ? reasons.manual : reasons.revise}</p>}
       </>,
       commit: async () => {
-        const entry = await decide(db, id, app.version, action, diagnose, resolve);
+        const entry = await decide(db, id, app.version, action, diagnose, resolve).catch((error) => {
+          // These two checks fail before the application or its history is updated.
+          if (error instanceof CheckError && (error.status === 409 || error.status === 429)) {
+            throw new Refusal(error.status, error.message);
+          }
+          throw error;
+        });
         if (!entry) throw conflict();
         return app.name + "　" + stateLabels[entry.status] + "　" + reason(entry) +
           (entry.status === "approved" ? "公開には別途PRが必要です。" : "");

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { apps } from "../src/data/apps";
 import { connect } from "../src/lib/intake-db";
-import { guardedStatus, readPaused } from "../src/lib/listing-status";
+import { guardedStatus, indexPauses, readPaused } from "../src/lib/listing-status";
 import { filterApps, lastCheck, publishedIndex } from "../src/lib/directory";
 import { decideListing } from "../scripts/listings";
 import { monitor as monitorListings, priorityReports, recordHealth } from "../scripts/listing-monitor";
@@ -13,6 +13,20 @@ import { refresh, reviewOutput } from "../scripts/refresh";
 import checks from "../src/data/checks.json";
 
 const app = apps.find((item) => item.slug === "squoosh")!;
+
+test("a pause follows the slug across URL changes and identifies all other pauses on the same URL", () => {
+  const lookup = indexPauses([
+    { slug: "current", url: "https://previous.test/" },
+    { slug: "old-a", url: "https://example.test/" },
+    { slug: "old-b", url: "https://example.test" },
+  ]);
+  assert.deepEqual(lookup({ slug: "current", url: "https://example.test/" }),
+    { direct: true, related: ["old-a", "old-b"], paused: true });
+  assert.deepEqual(lookup({ slug: "old-a", url: "https://example.test/" }),
+    { direct: true, related: ["old-b"], paused: true });
+  assert.deepEqual(lookup({ slug: "other", url: "https://example.test/other" }),
+    { direct: false, related: [], paused: false });
+});
 
 test("a paused recommendation is absent from every search, including saved results", () => {
   const index = publishedIndex([app.slug]);

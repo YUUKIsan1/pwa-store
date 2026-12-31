@@ -11,12 +11,30 @@ function enabled() {
   return !!process.env.LISTINGS_DATABASE_URL || process.env.LISTINGS_REQUIRED === "1";
 }
 
+type Target = { slug: string; url: string };
+
+// Decisions belong to a single slug. Their effect also follows the normalized URL.
+export function indexPauses(rows: readonly Target[]) {
+  const slugs = new Set<string>();
+  const byUrl = new Map<string, string[]>();
+  for (const row of rows) {
+    slugs.add(row.slug);
+    const key = urlKey(row.url);
+    const matches = byUrl.get(key) ?? [];
+    matches.push(row.slug);
+    byUrl.set(key, matches);
+  }
+  return ({ slug, url }: Target) => {
+    const direct = slugs.has(slug);
+    const related = (byUrl.get(urlKey(url)) ?? []).filter((other) => other !== slug);
+    return { direct, related, paused: direct || related.length > 0 };
+  };
+}
+
 // Only the public projection is accessible to the reader. An outage must never re-enable a link.
 export async function readPaused(db: Db): Promise<string[]> {
-  const rows = await db<{ slug: string; url: string }[]>`select slug, url from listing.paused`;
-  const slugs = new Set(rows.map((row) => row.slug));
-  const urls = new Set(rows.map((row) => urlKey(row.url)));
-  return apps.filter((app) => slugs.has(app.slug) || urls.has(urlKey(app.url))).map((app) => app.slug);
+  const lookup = indexPauses(await db<Target[]>`select slug, url from listing.paused`);
+  return apps.filter((app) => lookup(app).paused).map((app) => app.slug);
 }
 
 export async function guardedStatus(read: () => Promise<string[]>) {

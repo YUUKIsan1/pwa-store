@@ -3,11 +3,30 @@ import type postgres from "postgres";
 import { apps, type App } from "../src/data/apps";
 import { lastCheck } from "../src/lib/directory";
 import { connect } from "../src/lib/intake-db";
+import { indexPauses } from "../src/lib/listing-status";
 import { reassess, type Diagnose } from "../src/lib/review";
 
 export const pauseReasons = ["availability", "destination", "safety", "verification"] as const;
 export const restoreReasons = ["resolved", "cleared"] as const;
 export const listingConflict = "状態または版が変わっています。最新の履歴を確認してください。";
+
+type Latest = {
+  slug: string; url: string; version: number; paused: boolean;
+  reason: typeof pauseReasons[number] | typeof restoreReasons[number];
+};
+
+export async function listingStates(db: postgres.Sql) {
+  const rows = await db<Latest[]>`
+    select distinct on (slug) slug, url, version, paused, reason from listing.decisions order by slug, version desc`;
+  const latest = new Map(rows.map((row) => [row.slug, row]));
+  const lookup = indexPauses(rows.filter((row) => row.paused));
+  return (app: App) => {
+    const own = latest.get(app.slug);
+    const { direct, related, paused } = lookup(app);
+    const notice = related.length ? `同じURLの別の掲載ID（${related.join("、")}）が停止中です。` : "";
+    return { version: own?.version ?? 0, reason: own?.reason, direct, paused, notice };
+  };
+}
 
 export async function decideListing(
   db: postgres.Sql, app: App, version: number, action: "pause" | "restore", reason: string,
@@ -22,13 +41,13 @@ export async function decideListing(
 // Both interfaces must show the exact recheck that will be recorded on confirmation.
 export async function prepareListing(
   db: postgres.Sql, app: App, version: number, action: "pause" | "restore", reason: string, diagnose?: Diagnose,
+  formatTime: (value: string) => string = (value) => value,
 ) {
   const pause = action === "pause";
   const choices: readonly string[] = pause ? pauseReasons : restoreReasons;
   if (!choices.includes(reason)) return "理由の区分を確認してください。";
-  const [prior] = await db`
-    select version, paused from listing.decisions where slug = ${app.slug} order by version desc limit 1`;
-  if ((prior?.version ?? 0) !== version || (prior?.paused ?? false) === pause) return listingConflict;
+  const prior = (await listingStates(db))(app);
+  if (prior.version !== version || prior.direct === pause) return listingConflict;
 
   // Never hold a transaction open across a network call or operator prompt.
   let checked: string | null = null;
@@ -41,8 +60,9 @@ export async function prepareListing(
     checked = facts.checkedAt;
     score = facts.score;
     prompt = [
-      `${app.name}（${app.url}）を ${reason} で復旧します。`,
-      `再診断 ${checked}　${facts.finalOrigin}　${score}点（公開記録 ${lastCheck(app).score}点）`,
+      `${app.name}（${app.url}）の停止を ${reason} で解除します。`,
+      ...(prior.notice ? [prior.notice + "この操作では他の掲載IDの停止は解除されません。"] : []),
+      `再診断 ${formatTime(checked)}　${facts.finalOrigin}　${score}点（公開記録 ${lastCheck(app).score}点）`,
       `未確認の項目　${facts.missing.join("、") || "なし"}`,
       "停止理由の解消、提供元、実機動作、権限、通報と公開記録を確認してください。",
     ].join("\n");
@@ -53,7 +73,12 @@ export async function prepareListing(
       const [row] = await db`
         select listing.decide(${app.slug}, ${app.url}, ${version}, ${pause}, ${reason}, true, ${checked}, ${score}) as changed`;
       if (!row.changed) return listingConflict;
-      return pause ? "公開を停止しました。" : "掲載を復旧しました。";
+      if (pause) return "公開を停止しました。";
+      // Another slug may have been paused while the operator reviewed the recheck.
+      const current = (await listingStates(db))(app);
+      if (current.paused) return "停止解除を記録しましたが、公開停止は継続中です。" +
+        (current.notice || "新しい停止判断を履歴で確認してください。");
+      return "掲載を復旧しました。";
     },
   };
 }
@@ -72,14 +97,13 @@ async function main() {
       const [action, slug, version, reason, extra] = (await input.question("掲載管理 > ")).trim().split(/\s+/);
       if (action === "quit") break;
       if (action === "list") {
-        const rows = await db`
-          select distinct on (slug) slug, version, paused, reason from listing.decisions order by slug, version desc`;
+        const lookup = await listingStates(db);
         const health = await db`select * from listing.health`;
         console.table(apps.map((app) => {
-          const state = rows.find((row) => row.slug === app.slug);
+          const state = lookup(app);
           const last = health.find((row) => row.slug === app.slug && row.url === app.url);
           return {
-            slug: app.slug, 版: state?.version ?? 0, 状態: state?.paused ? "停止" : "掲載",
+            slug: app.slug, 版: state.version, 状態: state.paused ? "停止" : "掲載", 関連する停止: state.notice,
             優先: last?.reports || last?.problem === "診断先の不一致" ? "要確認" : "",
             重大通報: last?.reports ?? "未取得", 診断: last?.problem ?? (last ? "成功" : "未取得"),
             連続回数: last?.failures ?? 0, 発生開始: last?.since ?? "—", 最終成功: last?.last_success ?? "—",

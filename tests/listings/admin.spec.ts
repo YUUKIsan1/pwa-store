@@ -4,6 +4,7 @@ import { startAdmin } from "../../scripts/admin/server";
 import { policy } from "../../scripts/review-model";
 import { findings } from "../../scripts/review-findings";
 import { connect } from "../../src/lib/intake-db";
+import { readPaused } from "../../src/lib/listing-status";
 import { ownershipProof, urlKey } from "../../src/lib/application";
 import { score } from "../../src/lib/score";
 import type { Diagnose } from "../../src/lib/review";
@@ -54,10 +55,10 @@ async function start(role: "reviewer" | "operator", diagnose = ok, answers: stri
   return admin;
 }
 
-async function seed(change = false) {
+async function seed(change = false, target?: string) {
   const id = randomUUID();
   const name = "手帳 " + id.slice(0, 8);
-  const url = change ? "https://carbon.now.sh/" : "https://example.test/" + id;
+  const url = target ?? (change ? "https://carbon.now.sh/" : "https://example.test/" + id);
   const description = "<b>テスト用</b> 無料です。";
   await owner`insert into intake.applications
     (id, receipt_hash, payload_hash, kind, url, url_key, name, category, description, email, status)
@@ -230,10 +231,54 @@ test("missing DNS and failed checks hold changes until recheck and proof succeed
   expect(entry.verified_at).toBeTruthy();
 });
 
+for (const status of [409, 429]) {
+  test(`approval error ${status} keeps the decision unchanged and lets the reviewer continue`, async ({ page }) => {
+    const app = await seed(false, status === 409 ? "https://jspaint.app/" : undefined);
+    const other = await seed();
+    // Cover the next window too in case the clock crosses the boundary before confirmation.
+    const reset = (Math.floor(Date.now() / 600_000) + 1) * 600_000;
+    const windows = [new Date(reset), new Date(reset + 600_000)];
+    const prior = status === 429 ? await owner`select expires_at, used from intake.budgets
+      where bucket='check:reviewer' and expires_at in ${owner(windows)}` : [];
+    try {
+      await login(page, await start("reviewer"));
+      await click(page, app.name + "の詳細");
+      await click(page, "承認");
+      await page.getByRole("checkbox").check();
+      if (status === 429) {
+        await owner`insert into intake.budgets (bucket, expires_at, used)
+          values ('check:reviewer', ${windows[0]}, 30), ('check:reviewer', ${windows[1]}, 30)
+          on conflict (expires_at, bucket) do update set used=30`;
+      }
+      const response = page.waitForResponse((r) => r.url().endsWith("/action"));
+      await click(page, "確定する");
+      expect((await response).status()).toBe(status);
+      await expect(page.getByRole("status")).toContainText(status === 409 ? "掲載状況" : "上限");
+      await click(page, "最新の一覧を確認");
+      await click(page, other.name + "の詳細");
+      await expect(page.getByRole("heading", { name: other.name })).toBeVisible();
+      const [row] = await owner`select version, status from intake.applications where id=${app.id}`;
+      expect(row).toMatchObject({ version: 1, status: "received" });
+      expect(await owner`select version from intake.history where application_id=${app.id}`).toHaveLength(1);
+    } finally {
+      if (status === 429) {
+        await owner`delete from intake.budgets where bucket='check:reviewer' and expires_at in ${owner(windows)}`;
+        for (const row of prior) {
+          await owner`insert into intake.budgets (bucket, expires_at, used)
+            values ('check:reviewer', ${row.expires_at}, ${row.used})`;
+        }
+      }
+      await owner`delete from intake.applications where id in (${app.id}, ${other.id})`;
+    }
+  });
+}
+
 test("operator sees the restore recheck before confirming, failure and cancel keep the listing paused", async ({ page }) => {
   let healthy = false;
+  let fixedTime = true;
   await login(page, await start("operator", async (url) => {
     if (!healthy) throw new Error();
+    if (fixedTime) return { ...await ok(url), checkedAt: "2026-12-31T15:30:00.000Z" };
     return ok(url);
   }));
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -254,7 +299,9 @@ test("operator sees the restore recheck before confirming, failure and cancel ke
   await click(page, "最新の一覧を確認");
   await restore();
   await expect(page.getByText(/未確認の項目/)).toBeVisible();
+  await expect(page.locator(".notice")).toContainText("再診断 2027/1/1 0:30:00");
   await click(page, "取り消す");
+  fixedTime = false;
   await restore();
   await confirm(page);
   await expect(page.getByText("掲載を復旧しました。")).toBeVisible();
@@ -262,4 +309,39 @@ test("operator sees the restore recheck before confirming, failure and cancel ke
   expect(decision.actor).toBe("admin_listing_test");
   expect(decision.paused).toBe(false);
   expect(decision.score).toBe(score(["https"]).score);
+});
+
+test("another slug can keep the same URL paused even after the current decision is cleared", async ({ page }) => {
+  const legacy = "old-" + randomUUID();
+  await login(page, await start("operator"));
+  await click(page, "JS Paintの管理");
+  await page.getByLabel("判断理由").selectOption("availability");
+  await click(page, "掲載停止を確認");
+  await confirm(page);
+  await click(page, "一覧へ戻る");
+  await click(page, "JS Paintの管理");
+  await page.getByLabel("判断理由").selectOption("resolved");
+  await click(page, "再診断して復旧を確認");
+  // Another decision arrives between confirmation and commit. The catalog URL ends in "/".
+  await owner`insert into listing.decisions (slug, version, url, paused, reason)
+    values (${legacy}, 1, 'https://jspaint.app', true, 'verification')`;
+  try {
+    await confirm(page);
+    await expect(page.getByRole("main")).toContainText(legacy);
+    await expect(page.getByRole("main")).not.toContainText("掲載を復旧しました");
+    expect(await readPaused(operator)).toContain("jspaint");
+    await click(page, "一覧へ戻る");
+    const card = page.locator(".row").filter({ hasText: "JS Paint" });
+    await expect(card).toContainText("停止中");
+    await expect(card).toContainText(legacy);
+    await click(page, "JS Paintの管理");
+    await expect(page.getByRole("heading", { name: /掲載状態/ })).toContainText("停止中");
+    await expect(page.getByRole("main")).toContainText(legacy);
+    await expect(page.getByRole("button", { name: /復旧を確認|掲載停止を確認/ })).toHaveCount(0);
+    expect(await owner`select slug from listing.paused where slug in ('jspaint', ${legacy})`).toEqual([{ slug: legacy }]);
+  } finally {
+    await owner`delete from listing.decisions where slug=${legacy}`;
+  }
+  await click(page, "一覧へ戻る");
+  await expect(page.locator(".row").filter({ hasText: "JS Paint" })).toContainText("掲載中");
 });
