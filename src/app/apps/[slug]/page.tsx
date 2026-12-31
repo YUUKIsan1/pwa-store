@@ -127,6 +127,7 @@ export default async function AppDetails(props: Props) {
 
 function PublishedApp({ app, guarded }: { app: App; guarded: boolean }) {
   const report = lastCheck(app);
+  const launch = guarded ? `/open/${app.slug}` : app.url;
   const observation = observations[app.slug];
   return (
     <div id="app-detail" className="wrap pt-2 pb-14 md:pt-4">
@@ -159,7 +160,7 @@ function PublishedApp({ app, guarded }: { app: App; guarded: boolean }) {
           </div>
           <p className="mt-5 text-xl font-bold tracking-tight sm:mt-7 sm:text-2xl">{app.tagline}</p>
           <p className="mt-2 mb-5 text-sm leading-6 text-muted sm:mb-6 sm:text-base sm:leading-7">{app.description}</p>
-          <AppActions slug={app.slug} name={app.name} url={guarded ? `/open/${app.slug}` : app.url} tagline={app.tagline} />
+          <AppActions slug={app.slug} name={app.name} url={launch} tagline={app.tagline} />
           <Usage slug={app.slug} guarded={guarded} />
           <ListingDates slug={app.slug} />
         </div>
@@ -184,7 +185,7 @@ function PublishedApp({ app, guarded }: { app: App; guarded: boolean }) {
           </section>
           <CheckSummary report={report} />
         </div>
-        <Guide />
+        <Guide key={app.slug} name={app.name} host={new URL(app.url).hostname} href={launch} />
       </div>
       <details className="group/tech border-t border-line">
         <summary className="flex min-h-16 items-center justify-between gap-2 text-sm font-bold sm:text-base">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { ArrowUpRight, Bookmark, Share, X } from "lucide-react";
+import { ArrowUpRight, Bookmark, ChevronDown, MonitorSmartphone, Share, X } from "lucide-react";
 import type { App } from "@/data/apps";
 import { ShareActions, useOrigin } from "./share-badge";
 import { useBookmarks } from "./use-bookmarks";
@@ -45,6 +45,17 @@ export function AppActions({ slug, name, url, tagline }: Props) {
           <Share size={17} aria-hidden /> 共有
         </button>
       </div>
+      <button
+        type="button" aria-controls="install-guide"
+        className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-[13px] font-semibold text-brand hover:underline"
+        onClick={() => {
+          const guide = document.getElementById("install-guide");
+          guide?.focus({ preventScroll: true });
+          guide?.scrollIntoView({ block: "start" });
+        }}
+      >
+        <MonitorSmartphone size={16} aria-hidden />端末への追加方法<ChevronDown size={15} aria-hidden />
+      </button>
       {temporaryOnly && (
         <p role="status" className="mt-2 text-xs text-muted">端末に保存できないため、この画面でのみ反映されます。</p>
       )}
