@@ -26,17 +26,6 @@ export const candidates = [
     gettingStarted: "「画像をPDFに変換」を選択",
   },
   {
-    slug: "jspaint",
-    name: "JS Paint",
-    tagline: "鉛筆でドット絵を描く",
-    keywords: ["ドット絵を描きたい", "ドット絵を作りたい", "ピクセルアート", "ペイント", "絵を描きたい", "画像を回転したい"],
-    url: "https://jspaint.app/",
-    category: "画像編集",
-    description: "拡大したキャンバスに鉛筆で色を置き、細かい線や模様を描けます。画像の回転や反転にも対応します。",
-    tags: ["ドット絵", "ペイント"],
-    gettingStarted: "左の道具から鉛筆を選択",
-  },
-  {
     slug: "pomofocus",
     name: "Pomofocus",
     tagline: "集中と休憩を切り替える",
@@ -68,17 +57,6 @@ export const candidates = [
     description: "分数や平方根、三角関数を含む式を入力して、計算結果を確かめられます。",
     tags: ["数学", "電卓"],
     gettingStarted: "数字の「9」を選択",
-  },
-  {
-    slug: "carbon",
-    name: "Carbon",
-    tagline: "コードを画像にする",
-    keywords: ["コードを画像にしたい", "ソースコードを共有したい", "コード画像", "カーボン"],
-    url: "https://carbon.now.sh/",
-    category: "開発",
-    description: "コードの配色や背景を整え、記事やプレゼン資料に使える画像を作れます。",
-    tags: ["コード", "PNG"],
-    gettingStarted: "サンプルコードの配色を「Theme」で選択",
   },
   {
     slug: "regex101",
@@ -133,13 +111,6 @@ export const candidateUsage: Record<Slug, VerifiedUsage> = {
     noLogin: true,
     free: true,
   },
-  jspaint: {
-    scope: "描画ツールと回転設定の利用",
-    source: "https://jspaint.app/",
-    checkedOn: "2026-12-29",
-    noLogin: true,
-    free: true,
-  },
   pomofocus: {
     scope: "作業と休憩のタイマー",
     source: "https://pomofocus.io/",
@@ -157,13 +128,6 @@ export const candidateUsage: Record<Slug, VerifiedUsage> = {
   desmos: {
     scope: "関数電卓での計算",
     source: "https://www.desmos.com/scientific",
-    checkedOn: "2026-12-29",
-    noLogin: true,
-    free: true,
-  },
-  carbon: {
-    scope: "コードのプレビュー",
-    source: "https://carbon.now.sh/",
     checkedOn: "2026-12-29",
     noLogin: true,
     free: true,
@@ -200,10 +164,6 @@ export const candidateObservations: Record<Slug, Observation> = {
     ...mac,
     action: "画像の選択画面と、提供元のサーバーで処理する旨の案内を確認しました。画像は送信していません。",
   },
-  jspaint: {
-    ...mac,
-    action: "鉛筆を選択し、「変形」から反転と回転の設定を開きました。",
-  },
   pomofocus: {
     ...mac,
     action: "5分の休憩に切り替えた後、25分のタイマーを開始して一時停止しました。",
@@ -215,10 +175,6 @@ export const candidateObservations: Record<Slug, Observation> = {
   desmos: {
     ...mac,
     action: "「9」と自乗のキーを順に押し、計算結果が81になることを確認しました。",
-  },
-  carbon: {
-    ...mac,
-    action: "サンプルコードのプレビューを開き、書き出しメニューでPNGとSVGを選べることを確認しました。",
   },
   regex101: {
     ...mac,
@@ -237,11 +193,9 @@ export const candidateObservations: Record<Slug, Observation> = {
 export const candidateSteps: Record<Slug, string> = {
   bentopdf: "PDFを複数選び、順番を確認して結合",
   pdf24: "公開してもよい画像を選び、並び順を確認してPDFを作成",
-  jspaint: "虫眼鏡で拡大して、鉛筆でマスを塗る",
   pomofocus: "一区切りついたら「Short Break」で休憩",
   stackedit: "「New file」で文書を作り「# 見出し」と入力",
   desmos: "自乗のキーを押して計算結果を確認",
-  carbon: "「Export」のメニューで画像形式を選択",
   regex101: "「Test String」に「item 15」と入力して一致箇所を確認",
   osm: "「レイヤー」で標準と交通マップを切り替え",
   lichess: "盤面の星を目指して駒を動かす",

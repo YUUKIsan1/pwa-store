@@ -15,6 +15,19 @@ function directory(page: Page) {
   };
 }
 
+test("search by purpose finds the approved code image and pixel art tools", async ({ page }) => {
+  await page.goto("/#directory");
+  const ui = directory(page);
+  for (const [term, name, slug] of [
+    ["コードを画像にしたい", "Carbon", "carbon"],
+    ["ドット絵を描きたい", "JS Paint", "jspaint"],
+  ]) {
+    await ui.search.fill(term);
+    await expect(ui.names).toHaveText([name]);
+    await expect(page.getByRole("link", { name: name + "の詳細", exact: true })).toHaveAttribute("href", "/apps/" + slug);
+  }
+});
+
 test("search by purpose, full-width tags and verified usage, then remove individual filters", async ({ page }) => {
   const ui = directory(page);
   await page.goto("/");
