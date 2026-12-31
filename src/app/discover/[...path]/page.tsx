@@ -1,3 +1,5 @@
+import { noIndex, publicMetadata } from "@/lib/site";
+import { publishedIndex } from "@/lib/directory";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -5,7 +7,7 @@ import { Directory } from "@/components/directory";
 import { ListingHistory } from "@/components/listing-history";
 import { ListingNotice } from "@/components/listing-notice";
 import { ShareCollection } from "@/components/share-collection";
-import { collections } from "@/lib/discovery";
+import { collections, selectApps } from "@/lib/discovery";
 import { listingStatus } from "@/lib/listing-status";
 import { discoveryMetricsEnabled } from "@/lib/store-metrics";
 
@@ -19,8 +21,11 @@ async function resolvePage({ params }: Props) {
 }
 
 export async function generateMetadata(props: Props) {
-  const { title, description } = await resolvePage(props);
-  return { title, description };
+  const [page, status] = await Promise.all([resolvePage(props), listingStatus()]);
+  if (status.unavailable || !selectApps(page, publishedIndex(status.paused)).length) {
+    return { title: page.title, robots: noIndex };
+  }
+  return publicMetadata("/discover/" + page.path, page.title, page.description);
 }
 
 export default async function Discover(props: Props) {

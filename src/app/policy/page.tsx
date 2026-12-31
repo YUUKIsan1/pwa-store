@@ -1,3 +1,4 @@
+import { publicMetadata } from "@/lib/site";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
 import { CatalogStats } from "@/components/catalog-stats";
@@ -7,7 +8,10 @@ import { periodStart } from "@/lib/metrics";
 import { discoveryMetricsEnabled, metricsEnabled } from "@/lib/store-metrics";
 import { rules } from "@/lib/score";
 
-export const metadata = { title: "安全基準・ポリシー" };
+export const metadata = publicMetadata(
+  "/policy", "安全基準・ポリシー",
+  "PWA Storeの自動診断の基準、掲載審査の流れ、保存データや任意の利用集計の取り扱いを説明します。",
+);
 
 const groups = [
   [

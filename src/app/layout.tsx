@@ -4,18 +4,18 @@ import Image from "next/image";
 import { Plus } from "lucide-react";
 import { DirectoryLink } from "@/components/directory-link";
 import { ServiceWorkerRegistration } from "@/components/sw-register";
+import { OriginNotice } from "@/components/origin-notice";
+import { legacyOrigin, siteOrigin } from "@/lib/site";
 import mark from "./icon.svg";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "PWA Store | すぐに使えるWebアプリ", template: "%s | PWA Store" },
-  description:
-    "画像編集やメモ、図解など、目的に合うWebアプリを探してブラウザですぐに試せます。ホーム画面への追加方法や公開ページの診断結果も確認できます。",
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ja">
+    <html lang="ja" data-store-origin={process.env.STORE_ORIGIN || process.env.VERCEL_ENV ? siteOrigin : undefined}>
       <body className="flex min-h-dvh flex-col">
         <ServiceWorkerRegistration />
         <header className="border-b border-line">
@@ -45,6 +45,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             </nav>
           </div>
         </header>
+        {siteOrigin !== legacyOrigin && <OriginNotice previous={legacyOrigin} current={siteOrigin} />}
         <main className="flex-1">{children}</main>
         <footer className="border-t border-line">
           <div className="wrap flex flex-wrap items-center justify-between gap-x-4 py-5 text-xs text-muted">

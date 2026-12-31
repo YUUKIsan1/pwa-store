@@ -1,3 +1,4 @@
+import { noIndex, publicMetadata } from "@/lib/site";
 import Link from "next/link";
 import { ChevronRight, ShieldCheck } from "lucide-react";
 import { listingStatus } from "@/lib/listing-status";
@@ -7,6 +8,14 @@ import { Directory } from "@/components/directory";
 import { Discovery } from "@/components/discovery";
 import { Popularity } from "@/components/popularity";
 import { metricsEnabled, popularity } from "@/lib/store-metrics";
+
+export async function generateMetadata() {
+  if ((await listingStatus()).unavailable) return { title: "掲載状況を確認できません", robots: noIndex };
+  return publicMetadata(
+    "/", "PWA Store | すぐに使えるWebアプリ",
+    "画像編集やメモ、図解など、目的に合うWebアプリを探してブラウザですぐに試せます。ホーム画面への追加方法や公開ページの診断結果も確認できます。",
+  );
+}
 
 export default async function Home() {
   const status = await listingStatus();

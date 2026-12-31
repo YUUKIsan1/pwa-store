@@ -2,12 +2,14 @@
 
 import { Link2 } from "lucide-react";
 import { useState } from "react";
+import { useOrigin } from "./share-badge";
 
 export function ShareCollection({ path }: { path: string }) {
+  const origin = useOrigin();
   const [notice, setNotice] = useState("");
   async function copy() {
     try {
-      await navigator.clipboard.writeText(new URL("/discover/" + path, window.location.origin).href);
+      await navigator.clipboard.writeText(new URL("/discover/" + path, origin).href);
       setNotice("コピーしました");
     } catch {
       setNotice("アドレスバーからURLをコピーしてください");

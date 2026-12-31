@@ -175,6 +175,12 @@ test("empty category keeps a way out and is hidden on home", async ({ page }) =>
     await page.goto("/");
     await expect(page.locator('a[href="/discover/category/productivity"]')).toHaveCount(0);
     await page.goto("/discover/category/productivity");
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+    await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
+    const xml = await (await page.request.get("/sitemap.xml")).text();
+    expect(xml).not.toContain("/discover/category/productivity");
+    expect(xml).not.toContain("/apps/renote");
+    expect(xml).toContain("/discover/new");
     await expect(page.getByText("現在、この一覧で公開中のアプリはありません。")).toBeVisible();
     await page.getByRole("link", { name:"すべてのアプリから探す" }).click();
     await expect(page.getByRole("tab", { name:/すべて/ })).toHaveAttribute("aria-selected","true");
@@ -304,6 +310,8 @@ test("a live suspension protects old launch links, deep links, OG and badges unt
 
     for (const path of [detail + "#diagnosis", "/badges?app=squoosh"]) {
       await page.goto(path);
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+      await expect(page.locator('link[rel="canonical"], meta[property="og:url"]')).toHaveCount(0);
       await expect(page.getByRole("heading", { name: /掲載を一時停止/ })).toBeVisible();
       await expect(page.getByRole("link", { name: "アプリを開く" })).toHaveCount(0);
       await expect(page.getByText(/技術情報・診断結果|埋め込みコード/)).toHaveCount(0);
@@ -317,10 +325,13 @@ test("a live suspension protects old launch links, deep links, OG and badges unt
     expect(svg).toContain("掲載停止中");
     expect(svg).not.toMatch(/Verified|\/100|safety|resolved/);
     expect((await request.get(detail + "/og")).status()).toBe(404);
+    expect(await (await request.get("/sitemap.xml")).text()).not.toContain(detail);
     expect((await request.get("/open/unknown")).status()).toBe(404);
 
     await control("restore");
     await page.goto(detail);
+    await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
+    expect(await (await request.get("/sitemap.xml")).text()).toContain(detail);
     await expect(page.getByRole("link", { name: "アプリを開く" })).toHaveAttribute("href", launch);
     await page.goto("/");
     await page.getByRole("tab", { name: /保存済み/ }).click();
