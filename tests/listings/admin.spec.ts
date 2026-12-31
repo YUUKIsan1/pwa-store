@@ -323,8 +323,11 @@ test("another slug can keep the same URL paused even after the current decision 
   await page.getByLabel("判断理由").selectOption("resolved");
   await click(page, "再診断して復旧を確認");
   // Another decision arrives between confirmation and commit. The catalog URL ends in "/".
-  await owner`insert into listing.decisions (slug, version, url, paused, reason)
-    values (${legacy}, 1, 'https://jspaint.app', true, 'verification')`;
+  await owner`insert into listing.decisions (slug, version, url, paused, reason, at, actor, checked_at, score)
+    values
+      (${legacy}, 1, 'https://jspaint.app/', true, 'availability', '2026-12-01 01:00Z', 'first_operator', null, null),
+      (${legacy}, 2, 'https://jspaint.app/', false, 'resolved', '2026-12-01 01:11Z', 'first_operator', '2026-12-01 01:10Z', 90),
+      (${legacy}, 3, 'https://jspaint.app', true, 'verification', '2026-12-02 15:30Z', 'legacy_operator', null, null)`;
   try {
     await confirm(page);
     await expect(page.getByRole("main")).toContainText(legacy);
@@ -336,9 +339,21 @@ test("another slug can keep the same URL paused even after the current decision 
     await expect(card).toContainText(legacy);
     await click(page, "JS Paintの管理");
     await expect(page.getByRole("heading", { name: /掲載状態/ })).toContainText("停止中");
-    await expect(page.getByRole("main")).toContainText(legacy);
+    const source = page.getByRole("region", { name: "停止元の判断履歴　" + legacy });
+    await expect(source).toContainText("閲覧のみ");
+    await expect(source.locator(".event strong")).toHaveText([
+      "版 3　停止 ・ 要確認", "版 2　停止解除 ・ 問題の解消", "版 1　停止 ・ 利用不能",
+    ]);
+    await expect(source.locator(".event").first()).toContainText("2026/12/3 0:30:00　legacy_operator");
+    await expect(source).toContainText("再診断 90点　2026/12/1 10:10:00");
+    await expect(source.getByRole("button")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /復旧を確認|掲載停止を確認/ })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(await owner`select slug from listing.paused where slug in ('jspaint', ${legacy})`).toEqual([{ slug: legacy }]);
+    await click(page, "一覧へ戻る");
+    await click(page, "Carbonの管理");
+    await expect(page.getByRole("heading", { name: "Carbon" })).toBeVisible();
+    await expect(page.getByRole("main")).not.toContainText("legacy_operator");
   } finally {
     await owner`delete from listing.decisions where slug=${legacy}`;
   }

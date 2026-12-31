@@ -1,16 +1,20 @@
 import { apps } from "../../src/data/apps";
 import { lastCheck } from "../../src/lib/directory";
-import { listingConflict, listingStates, pauseReasons, prepareListing, restoreReasons } from "../listings";
+import { listingHistory, listingStates, pauseReasons, prepareListing, restoreReasons, type ListingEvent } from "../listings";
 import { Back, Refusal, time, versionOf, type Confirm, type Context, type Input } from "./shared";
 
 const reasons = {
   destination: "転送先・提供元", availability: "利用不能", safety: "安全性", verification: "要確認",
   resolved: "問題の解消", cleared: "懸念の解消",
 };
-type Event = {
-  url: string; actor: string; version: number; at: Date; reason: keyof typeof reasons;
-  paused: boolean; checked_at: Date | null; score: number | null;
-};
+
+function Events({ entries }: { entries: ListingEvent[] }) {
+  return entries.map((entry) => <div className="event" key={entry.version}>
+    <strong>版 {entry.version}　{entry.paused ? "停止" : "停止解除"} ・ {reasons[entry.reason]}</strong>
+    <small>{time(entry.at)}　{entry.actor}</small><small>{entry.url}</small>
+    {entry.checked_at && <p>再診断 {entry.score}点　{time(entry.checked_at)}</p>}
+  </div>);
+}
 
 export async function listings({ db, diagnose }: Context, input: Input, confirm: Confirm) {
   const { action, id } = input;
@@ -57,11 +61,8 @@ export async function listings({ db, diagnose }: Context, input: Input, confirm:
       commit: prepared.commit,
     });
   }
-  const history = await db<Event[]>`
-    select version, at, actor, url, paused, reason, checked_at, score
-    from listing.decisions where slug = ${id} order by version desc`;
-  const { paused, direct, version, notice } = (await listingStates(db))(app);
-  if ((history[0]?.version ?? 0) !== version) throw new Refusal(409, listingConflict);
+  const { state, history, sources } = await listingHistory(db, app);
+  const { paused, direct, version, notice } = state;
   const choices = direct ? restoreReasons : pauseReasons;
   return <>
     <Back /><h1>{app.name}</h1><p>{app.url}</p>
@@ -69,7 +70,7 @@ export async function listings({ db, diagnose }: Context, input: Input, confirm:
       <section className="panel">
         <h2>掲載状態　<span className={paused ? "tag held" : "tag approved"}>{paused ? "停止中" : "掲載中"}</span></h2>
         <p>版 {version}　・　公開記録 {lastCheck(app).score}点</p>
-        {notice && <p className="notice">{notice}停止元の掲載IDの判断履歴を確認してください。</p>}
+        {notice && <p className="notice">{notice}下の「停止元の判断履歴」を確認してください。</p>}
         {direct && <p>再診断の結果を確認してから、この掲載IDの停止を解除できます。</p>}
         {!paused && <p>停止すると一覧・起動・バッジが無効になります。</p>}
         {(!paused || direct) && <form method="post" className="actions">
@@ -84,13 +85,15 @@ export async function listings({ db, diagnose }: Context, input: Input, confirm:
         </form>}
       </section>
       <section className="panel"><h2>判断履歴</h2>
-        {!history.length && <p>停止・復旧の記録はありません。</p>}
-        {history.map((entry) => <div className="event" key={entry.version}>
-          <strong>版 {entry.version}　{entry.paused ? "停止" : "停止解除"} ・ {reasons[entry.reason]}</strong>
-          <small>{time(entry.at)}　{entry.actor}</small><small>{entry.url}</small>
-          {entry.checked_at && <p>再診断 {entry.score}点　{time(entry.checked_at)}</p>}
-        </div>)}
+        {!history.length && <p>この掲載IDに停止・復旧の記録はありません。</p>}
+        <Events entries={history} />
       </section>
     </div>
+    {Array.from(sources, ([slug, entries]) =>
+      <section key={slug} className="panel" aria-labelledby={"source-" + slug}>
+        <h2 id={"source-" + slug}>停止元の判断履歴　{slug}</h2>
+        <small>閲覧のみ。同じURLに対する判断を表示しています。</small>
+        <Events entries={entries} />
+      </section>)}
   </>;
 }

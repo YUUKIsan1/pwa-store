@@ -1,6 +1,7 @@
 import { createInterface } from "node:readline/promises";
 import type postgres from "postgres";
 import { apps, type App } from "../src/data/apps";
+import { urlKey } from "../src/lib/application";
 import { lastCheck } from "../src/lib/directory";
 import { connect } from "../src/lib/intake-db";
 import { indexPauses } from "../src/lib/listing-status";
@@ -15,7 +16,11 @@ type Latest = {
   reason: typeof pauseReasons[number] | typeof restoreReasons[number];
 };
 
-export async function listingStates(db: postgres.Sql) {
+export type ListingEvent = Latest & {
+  at: Date; actor: string; checked_at: Date | null; score: number | null;
+};
+
+export async function listingStates(db: postgres.ISql) {
   const rows = await db<Latest[]>`
     select distinct on (slug) slug, url, version, paused, reason from listing.decisions order by slug, version desc`;
   const latest = new Map(rows.map((row) => [row.slug, row]));
@@ -24,8 +29,24 @@ export async function listingStates(db: postgres.Sql) {
     const own = latest.get(app.slug);
     const { direct, related, paused } = lookup(app);
     const notice = related.length ? `同じURLの別の掲載ID（${related.join("、")}）が停止中です。` : "";
-    return { version: own?.version ?? 0, reason: own?.reason, direct, paused, notice };
+    return { version: own?.version ?? 0, reason: own?.reason, direct, paused, related, notice };
   };
+}
+
+export async function listingHistory(db: postgres.Sql, app: App) {
+  // Resolve the active pauses and their history from the same snapshot.
+  return db.begin("isolation level repeatable read read only", async (tx) => {
+    const state = (await listingStates(tx))(app);
+    const rows = await tx<ListingEvent[]>`
+      select slug, version, at, actor, url, paused, reason, checked_at, score
+      from listing.decisions where slug in ${tx([app.slug, ...state.related])} order by slug, version desc`;
+    const key = urlKey(app.url);
+    const history = rows.filter((row) => row.slug === app.slug);
+    const sources = Map.groupBy(
+      rows.filter((row) => row.slug !== app.slug && urlKey(row.url) === key), (row) => row.slug,
+    );
+    return { state, history, sources };
+  });
 }
 
 export async function decideListing(
@@ -114,9 +135,12 @@ async function main() {
       const app = apps.find((entry) => entry.slug === slug);
       if (!app) continue;
       if (action === "history") {
-        console.table(await db`
-          select version, at, actor, url, paused, reason, checked_at, score
-          from listing.decisions where slug = ${slug} order by version`);
+        const { history, sources } = await listingHistory(db, app);
+        console.table(history.reverse());
+        for (const [source, events] of sources) {
+          console.log("停止元の判断履歴（閲覧のみ）", source);
+          console.table(events.reverse());
+        }
         continue;
       }
       if ((action !== "pause" && action !== "restore") || !/^\d+$/.test(version) || extra) continue;
