@@ -36,13 +36,61 @@ test("manual browser choice, keyboard navigation and standalone fallback work at
   await expect(other).toBeFocused();
   await other.press("ArrowLeft");
   const browser = guide.getByRole("combobox");
+  const pc = guide.getByRole("tab", { name: /PC/ });
+  const android = guide.getByRole("tab", { name: "Android Chrome" });
   for (const [key, expected] of [["safari", "Dockに追加"], ["edge", "Edge"], ["chrome", "キャスト、保存、共有"]]) {
     await browser.selectOption(key);
+    if (key === "safari") {
+      await pc.press("ArrowLeft");
+      await android.press("ArrowRight");
+    } else {
+      await android.click();
+      await pc.click();
+    }
+    await expect(browser).toHaveValue(key);
     await expect(guide.getByRole("tabpanel")).toContainText(expected);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
-  await page.getByRole("tab", { name: /PC/ }).press("Home");
+  await pc.press("Home");
   await expect(iphone).toBeFocused();
+});
+
+test("an open detail counts one guide view per opt-in started in another tab", async ({ page, context }) => {
+  const read = () => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? "null"), statsKey);
+  const show = async () => {
+    await page.getByRole("button", { name: "端末への追加方法" }).click();
+    await expect(page.getByRole("tabpanel")).toBeInViewport({ ratio: 0.5 });
+  };
+  await page.goto("/apps/squoosh");
+  await show();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.getByRole("tabpanel")).not.toBeInViewport({ ratio: 0.5 });
+
+  const policy = await context.newPage();
+  await policy.goto("/policy");
+  const start = async () => {
+    await policy.getByRole("checkbox", { name: /端末への追加手順/ }).check();
+    await policy.getByRole("button", { name: "このブラウザで集計を開始" }).click();
+    await page.bringToFront();
+    expect(await read()).toMatchObject({ guideViews: 0 });
+  };
+  const stop = policy.getByRole("button", { name: "集計を停止して記録を削除", exact: true });
+  await start();
+  await show();
+  await expect.poll(read).toMatchObject({ guideViews: 1 });
+  await page.getByRole("tab", { name: "その他" }).click();
+  await page.getByRole("tab", { name: "Android Chrome" }).click();
+  await show();
+  expect(await read()).toMatchObject({ guideViews: 1 });
+
+  await page.getByRole("tab", { name: "その他" }).click();
+  await policy.bringToFront();
+  await stop.click();
+  expect(await read()).toBeNull();
+  await start();
+  await page.getByRole("tab", { name: "iPhone Safari" }).click();
+  await show();
+  await expect.poll(read).toMatchObject({ guideViews: 1 });
 });
 
 test("guide impressions and link clicks are separately opt-in and store events never confirm another app", async ({ page, context }) => {
@@ -57,8 +105,9 @@ test("guide impressions and link clicks are separately opt-in and store events n
     await page.getByRole("button", { name: "端末への追加方法" }).click();
     await expect(page.getByRole("tabpanel")).toBeInViewport();
   };
-  const launch = async () => {
-    const [popup] = await Promise.all([page.waitForEvent("popup"), page.getByRole("link", { name: "Squooshを開く" }).click()]);
+  const link = page.getByRole("link", { name: "Squooshを開く" });
+  const launch = async (button: "left" | "middle" = "left") => {
+    const [popup] = await Promise.all([context.waitForEvent("page"), link.click({ button })]);
     await expect(popup).toHaveURL("https://squoosh.app/");
     await popup.close();
   };
@@ -85,19 +134,24 @@ test("guide impressions and link clicks are separately opt-in and store events n
   await expect.poll(read).toMatchObject({ guideViews: 1, guideClicks: 0 });
   await page.getByRole("tab", { name: "Android Chrome" }).click();
   await launch();
+  await link.click({ button: "right" });
+  expect(await read()).toMatchObject({ guideClicks: 1 });
+  await launch("middle");
+  expect(await read()).toMatchObject({ guideClicks: 2 });
   await page.getByRole("tab", { name: "その他" }).click();
   await launch();
+  await launch("middle");
   await page.evaluate(() => {
     window.dispatchEvent(new Event("beforeinstallprompt"));
     window.dispatchEvent(new Event("appinstalled"));
   });
   const stats = await read();
-  expect(stats).toMatchObject({ guideViews: 1, guideClicks: 1, clicks: 0, views: 0, days: 0 });
+  expect(stats).toMatchObject({ guideViews: 1, guideClicks: 2, clicks: 0, views: 0, days: 0 });
   expect(JSON.stringify(stats)).not.toMatch(/squoosh|Chrome|Android|http|install|complete/i);
   expect(sent).toEqual([]);
   await expect(page.locator("#install-guide")).not.toContainText(/追加済み|インストール済み|インストール完了/);
   await page.goto("/policy");
-  await expect(page.locator("#catalog-stats")).toContainText("表示 1回・リンクのクリック 1回");
+  await expect(page.locator("#catalog-stats")).toContainText("表示 1回・リンクのクリック 2回");
   await stop.click();
   expect(await read()).toBeNull();
 });

@@ -52,16 +52,13 @@ type Props = { name: string; host: string; href: string };
 
 export function Guide({ name, host, href }: Props) {
   const hint = useSyncExternalStore<GuideChoice>(subscribe, browserHint, () => "other");
-  const [choice, setChoice] = useState<GuideChoice>();
-  const active = choice ?? hint;
-  const desktop = active === "chrome" || active === "edge" || active === "safari";
-  const selected = desktop ? "pc" : active;
+  const [tab, setTab] = useState<typeof tabs[number]["id"]>();
+  const [desktopChoice, setDesktopChoice] = useState<DesktopBrowser>();
+  const desktopHint = hint === "chrome" || hint === "edge" || hint === "safari";
+  const selected = tab ?? (desktopHint ? "pc" : hint);
+  const desktopBrowser = desktopChoice ?? (desktopHint ? hint : "chrome");
+  const active = selected === "pc" ? desktopBrowser : selected;
   const { panel, click } = useGuideStats(selected !== "other");
-
-  function choose(id: typeof tabs[number]["id"]) {
-    const preferred = desktop ? active : hint === "edge" || hint === "safari" ? hint : "chrome";
-    setChoice(id === "pc" ? preferred : id);
-  }
 
   return (
     <section id="install-guide" aria-labelledby="guide-heading" tabIndex={-1} className="surface scroll-mt-4 p-4 sm:p-6">
@@ -82,14 +79,14 @@ export function Guide({ name, host, href }: Props) {
             aria-controls="guide-panel"
             aria-selected={selected === id}
             tabIndex={selected === id ? 0 : -1}
-            onClick={() => choose(id)}
+            onClick={() => setTab(id)}
             onKeyDown={event => {
               const next = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i + tabs.length - 1) % tabs.length,
                 Home: 0, End: tabs.length - 1 }[event.key];
               if (next === undefined) return;
               event.preventDefault();
               const target = tabs[next].id;
-              choose(target);
+              setTab(target);
               document.getElementById("guide-" + target)?.focus();
             }}
             className="min-h-12 flex-1 rounded-lg text-xs font-bold text-muted aria-selected:bg-paper aria-selected:text-brand aria-selected:shadow-sm sm:text-sm"
@@ -99,10 +96,10 @@ export function Guide({ name, host, href }: Props) {
         ))}
       </div>
       <div role="tabpanel" ref={panel} id="guide-panel" aria-labelledby={`guide-${selected}`} tabIndex={0}>
-        {desktop && (
+        {selected === "pc" && (
           <label className="mb-4 flex items-center gap-3 text-sm font-semibold">
             ブラウザ
-            <select className="field flex-1" value={active} onChange={event => setChoice(event.target.value as DesktopBrowser)}>
+            <select className="field flex-1" value={desktopBrowser} onChange={event => setDesktopChoice(event.target.value as DesktopBrowser)}>
               <option value="chrome">Chrome</option>
               <option value="edge">Edge</option>
               <option value="safari">Safari（Mac）</option>
@@ -126,6 +123,7 @@ export function Guide({ name, host, href }: Props) {
         )}
       </div>
       <a href={href} target="_blank" rel="noopener noreferrer" onClick={click}
+        onAuxClick={event => { if (event.button === 1) click(); }}
         className="mt-4 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-wash px-3 text-sm font-bold text-brand hover:bg-brand/15">
         <span className="wrap-anywhere">{name}を開く</span><ArrowUpRight size={17} aria-hidden />
       </a>
