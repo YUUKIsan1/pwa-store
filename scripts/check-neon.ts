@@ -6,6 +6,7 @@ const connections = {
   intake: ["SUBMISSIONS_DATABASE_URL", "pwa_intake", "intake"],
   reader: ["LISTINGS_DATABASE_URL", "pwa_listing_reader", "listing"],
   monitor: ["LISTINGS_MONITOR_URL", "pwa_listing_monitor", "listing"],
+  metrics: ["METRICS_DATABASE_URL", "pwa_metrics", "metrics"],
   reviewer: ["REVIEW_DATABASE_URL", "pwa_reviewer", "intake"],
   maintenance: ["MAINTENANCE_DATABASE_URL", null, "intake"],
   operator: ["LISTINGS_OPERATOR_URL", "pwa_listing_operator", "listing"],
@@ -35,7 +36,7 @@ export async function checkRole(db: postgres.Sql, purpose: Purpose) {
 
 async function main() {
   const [target, ref, ...extra] = process.argv.slice(2);
-  if (extra.length || !["web", "monitor", "reviewer", "operator", "maintenance"].includes(target)) throw new Error();
+  if (extra.length || !["web", "metrics", "monitor", "reviewer", "operator", "maintenance"].includes(target)) throw new Error();
   if (target === "web" && process.env.LISTINGS_REQUIRED !== "1") throw new Error();
   const purposes: Purpose[] = target === "web" ? ["intake", "reader"] : [target as Purpose];
   const planned = purposes.map((purpose) => {

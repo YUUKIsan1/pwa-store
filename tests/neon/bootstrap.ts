@@ -117,6 +117,26 @@ test("local Neon-compatible PostgreSQL initialization and least-privilege rehear
   const maintenance = client("store_maintenance");
   const denied = { code: "42501" };
 
+  await t.test("optional metrics login, aggregate-only access and automatic expiry", async () => {
+    sql("\\i /tmp/store-db/004_metrics.sql");
+    const metrics = client("store_metrics");
+    sql(verify);
+    await checkLogin(metrics, "metrics", "store_metrics");
+    await assert.rejects(metrics`select * from intake.applications`, denied);
+    await assert.rejects(metrics`select * from listing.decisions`, denied);
+    await assert.rejects(metrics`select * from metrics.summary`, denied);
+    await assert.rejects(metrics`select metrics.close_periods()`, denied);
+    for (const db of [web, reader, reviewer, operator, maintenance, monitor, metrics]) {
+      await assert.rejects(db`select * from metrics.members`, denied);
+    }
+    sql("insert into metrics.members(digest,start_day) values (repeat('f',64),metrics.period()-28)");
+    await maintenance`select intake.run_maintenance()`;
+    assert.equal(sql("select count(*) from metrics.members"), "0");
+    assert.equal((await operator`select * from metrics.summary`).length, 0);
+    assert.equal((await metrics`select * from metrics.popular`).length, 0);
+    sql("update intake.maintenance set last_success=null");
+  });
+
   await t.test("read-only preflight verifies the exact login and rejects cross-wired credentials", async () => {
     await checkLogin(maintenance, "maintenance", "store_maintenance");
     await checkLogin(web, "intake", "store_intake");

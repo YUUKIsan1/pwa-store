@@ -4,6 +4,7 @@ declare
   account record;
   api_role text;
   ai_table text;
+  metrics_installed boolean := to_regnamespace('metrics') is not null;
   ai_installed boolean := to_regclass('intake.ai_reviews') is not null
                       or to_regclass('intake.ai_comparisons') is not null;
 begin
@@ -27,11 +28,19 @@ begin
   for api_role in select rolname from pg_roles where rolname in
       ('anonymous','anon','authenticated','service_role','authenticator') loop
     if has_schema_privilege(api_role,'intake','usage,create')
-       or has_schema_privilege(api_role,'listing','usage,create') then
+       or has_schema_privilege(api_role,'listing','usage,create')
+       or has_schema_privilege(api_role,to_regnamespace('metrics'),'usage,create') then
       raise exception 'Unexpected access to a private schema for %', api_role;
     end if;
   end loop;
 
+  if metrics_installed then
+    if has_schema_privilege('store_maintenance','metrics','usage,create')
+       or not exists (select from pg_trigger where tgrelid='intake.maintenance'::regclass
+           and tgname='close_metrics' and tgenabled='O') then
+      raise exception 'Unexpected metrics maintenance configuration';
+    end if;
+  end if;
   for account in select * from (values
     ('store_intake','pwa_intake','intake'),
     ('store_reviewer_01','pwa_reviewer','intake'),
@@ -39,6 +48,7 @@ begin
     ('store_operator_01','pwa_listing_operator','listing'),
     ('store_monitor','pwa_listing_monitor','listing')
   ) as a(login_name, group_name, private_schema)
+  union all select 'store_metrics','pwa_metrics','metrics' where metrics_installed
   loop
     if not exists (select from pg_roles where rolname=account.login_name and rolcanlogin
         and not (rolsuper or rolcreaterole or rolcreatedb or rolreplication or rolbypassrls))
@@ -77,6 +87,22 @@ begin
       raise exception 'Unexpected application privileges for %', account.login_name;
     end if;
 
+    if metrics_installed then
+      if has_schema_privilege(account.login_name,'metrics','create')
+         or has_schema_privilege(account.login_name,'metrics','usage')
+            <> (account.group_name in ('pwa_metrics','pwa_listing_operator'))
+         or (account.group_name='pwa_metrics' and has_schema_privilege(account.login_name,'listing','usage'))
+         or exists (select from pg_class where relnamespace='metrics'::regnamespace and relkind='r'
+           and (has_any_column_privilege(account.login_name,oid,'select,insert,update')
+             or has_table_privilege(account.login_name,oid,'delete,truncate')))
+         or has_function_privilege(account.login_name,'metrics.close_periods()','execute')
+         or has_function_privilege(account.login_name,'metrics.record(text,text,uuid,text,text,text)','execute')
+            <> (account.group_name='pwa_metrics')
+         or has_table_privilege(account.login_name,'metrics.popular','select') <> (account.group_name='pwa_metrics')
+         or has_table_privilege(account.login_name,'metrics.summary','select') <> (account.group_name='pwa_listing_operator') then
+        raise exception 'Unexpected metrics privileges for %', account.login_name;
+      end if;
+    end if;
     -- The optional 003 migration must be complete and private if present.
     if ai_installed then
       foreach ai_table in array array['intake.ai_reviews','intake.ai_comparisons'] loop

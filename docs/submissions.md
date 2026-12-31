@@ -83,4 +83,4 @@ commit;
 
 上限は診断回数と受付数を制御します。インフラ全体の請求上限は各サービスで別途設定します。DB未設定時の公開診断だけはプロセス単位の上限です。CLIで行う単発のURL検査と週次処理は公開受付とは別です。
 
-[CI](../.github/workflows/checks.yml) では専用PostgreSQL 16にスキーマを作成して権限・同時送信・判定・削除を検証します。ローカルで再現する場合も、空の使い捨てDB `pwa_test` に `db/001_intake.sql`、`db/002_listings.sql`、`db/003_ai_reviews.sql` を順に適用し、127.0.0.1への接続URLを `SUBMISSIONS_TEST_URL` に設定して `npm test` を実行します。未設定時はDB統合テストだけをスキップします。
+[CI](../.github/workflows/checks.yml) では専用PostgreSQL 16にスキーマを作成して権限・同時送信・判定・削除を検証します。ローカルで再現する場合も、空の使い捨てDB `pwa_test` に `db/001_intake.sql`、`db/002_listings.sql`、`db/003_ai_reviews.sql`、`db/004_metrics.sql` を順に適用し、127.0.0.1への接続URLを `SUBMISSIONS_TEST_URL` に設定して `npm test` を実行します。未設定時はDB統合テストだけをスキップします。

@@ -104,6 +104,10 @@ npm start
 
 運営の判断を待つ候補は [catalog/pending](catalog/pending) に置き、掲載先とアイコンのURLを[出典一覧](docs/catalog-sources.json)に記録します。[掲載と計測の記録](docs/catalog.md) に候補を公開する手順、100件を想定した負荷試験と利用テストの手順をまとめています。承認済みの掲載データから診断サンプルを4件選び、一覧は12件ずつ表示します。検索は掲載全件が対象です。週次診断は5件ずつ実行します。ローカルの負荷比較は `npm run benchmark:catalog` で再現できます。
 
+## 利用状況と人気ランキング
+
+端末内の記録と、ストア全体への参加は別々に選べます。どちらも初期設定はオフです。全体集計では、直前の28日間に「すべて」で「試す」を押した参加ブラウザ数から順位を決めます。件数が足りない間は運営選定のおすすめだけを表示します。[計測範囲・同意と削除・集計方法・有効化手順](docs/metrics.md)を参照してください。
+
 ## 掲載元と参考資料
 
 - [ReNote](https://re-note-bate-frontend.vercel.app) ・ [アイコン](https://re-note-bate-frontend.vercel.app/icon.png)

@@ -113,10 +113,23 @@ export function createSearch<T extends SearchItem>(
   return createCatalog(source, reports, usageBySlug).search;
 }
 
-const { index: searchIndex, search: filterApps } = createCatalog(apps, checks, verifiedUsage);
-export { filterApps };
+// A prefetched route may load this module before the user opens the directory.
+// Build the shared index only on the first use of the catalog.
+function buildCatalog() {
+  return createCatalog(apps, checks, verifiedUsage);
+}
+
+let catalog: ReturnType<typeof buildCatalog> | undefined;
+function getCatalog() {
+  return catalog ??= buildCatalog();
+}
+
+export function filterApps(filters?: DirectoryFilters, entries?: ReturnType<typeof publishedIndex>) {
+  return getCatalog().search(filters, entries);
+}
 
 export function publishedIndex(paused: readonly string[]) {
+  const searchIndex = getCatalog().index;
   if (!paused.length) return searchIndex;
   const hidden = new Set(paused);
   return searchIndex.filter(({ app }) => !hidden.has(app.slug));

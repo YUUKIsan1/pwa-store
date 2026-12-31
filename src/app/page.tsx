@@ -4,6 +4,8 @@ import { listingStatus } from "@/lib/listing-status";
 import { ListingNotice } from "@/components/listing-notice";
 import { ListingHistory } from "@/components/listing-history";
 import { Directory } from "@/components/directory";
+import { Popularity } from "@/components/popularity";
+import { metricsEnabled, popularity } from "@/lib/store-metrics";
 
 export default async function Home() {
   const status = await listingStatus();
@@ -14,10 +16,14 @@ export default async function Home() {
   );
 }
 
-function Storefront({ paused, guarded }: { paused: string[]; guarded: boolean }) {
+async function Storefront({ paused, guarded }: { paused: string[]; guarded: boolean }) {
+  const enabled = guarded && metricsEnabled();
+  const entries = enabled ? await popularity(paused) : [];
   return (
     <div className="wrap">
-      <Directory paused={paused} guarded={guarded} />
+      <Directory paused={paused} guarded={guarded} metricsEnabled={enabled}>
+        <Popularity entries={entries} enabled={enabled} />
+      </Directory>
       <section id="about" className="my-7 grid grid-cols-[auto_1fr] items-center gap-x-3 rounded-2xl bg-mist p-4 sm:my-10 sm:grid-cols-[auto_1fr_auto] sm:gap-x-4 sm:p-6">
         <ShieldCheck size={24} className="text-brand" aria-hidden />
         <div>

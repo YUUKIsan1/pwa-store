@@ -3,6 +3,8 @@
 import { useLayoutEffect, useRef } from "react";
 import { countActivity, parseStats, statsKey, todayJst, type Activity } from "@/lib/catalog-stats";
 import type { DirectoryView } from "./directory-history";
+import { participationKey } from "@/lib/metrics";
+import { share } from "./participation";
 
 function record(event: Activity) {
   try {
@@ -24,18 +26,35 @@ function record(event: Activity) {
   }
 }
 
-export function useCatalogStats(view: DirectoryView, empty: boolean) {
+export function useCatalogStats(view: DirectoryView, empty: boolean, enabled: boolean) {
   const { tab, category, rank, order, free, noLogin } = view;
   const term = view.term.trim();
-  const launch = useRef<(() => void) | null>(null);
+  type Action = { type: "click" | "save"; slug: string };
+  const action = useRef<((event: Action) => void) | null>(null);
 
   useLayoutEffect(() => {
     let counted = false;
     let clicked = false;
     const listing = tab === "すべて";
+    let shared: { key: string; day: number; id: string } | undefined;
 
-    function observe(click = false) {
-      if (document.hidden && !click) return;
+    function observe(event?: Action) {
+      if (document.hidden && !event) return;
+      if (enabled) share((key) => {
+        const day = todayJst();
+        if (!shared || shared.key !== key) shared = { key, day, id: crypto.randomUUID() };
+        else if (!event) {
+          if (shared.day === day) return null;
+          shared.day = day;
+          return { type: "visit" };
+        }
+        if (!listing || (empty && !term)) return { type: "visit" };
+        const mode = empty ? "empty" : term ? "search" : "browse";
+        return { ...(event ?? { type: "view" }), mode, view: shared.id };
+      });
+      // The independent local study keeps its original timing and event definitions.
+      if (event?.type === "save") return;
+      const click = event?.type === "click";
       // 復帰時は同じ一覧でも利用日と期限を再確認する。表示数と検索数は増やさない。
       const recorded = record({
         view: !counted && listing && !empty,
@@ -49,13 +68,14 @@ export function useCatalogStats(view: DirectoryView, empty: boolean) {
     }
 
     // 絞り込みパネルの開閉や「さらに表示」は同じ一覧。早い起動操作は待たずに数える。
-    launch.current = listing && !empty ? () => observe(true) : null;
+    action.current = listing && !empty ? observe : null;
     let timer: number;
     function schedule() {
       window.clearTimeout(timer);
       if (!document.hidden) timer = window.setTimeout(observe, 800);
     }
     function sync(event: StorageEvent) {
+      if (event.key === participationKey) schedule();
       if (event.key === null || event.key === statsKey && (!event.oldValue || !event.newValue)) {
         counted = false;
         clicked = false;
@@ -66,12 +86,12 @@ export function useCatalogStats(view: DirectoryView, empty: boolean) {
     window.addEventListener("storage", sync);
     document.addEventListener("visibilitychange", schedule);
     return () => {
-      launch.current = null;
+      action.current = null;
       window.clearTimeout(timer);
       window.removeEventListener("storage", sync);
       document.removeEventListener("visibilitychange", schedule);
     };
-  }, [tab, term, category, rank, order, free, noLogin, empty]);
+  }, [tab, term, category, rank, order, free, noLogin, empty, enabled]);
 
-  return () => launch.current?.();
+  return (event: Action) => action.current?.(event);
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, Bookmark, Check, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
 import { featuredSlug, type App } from "@/data/apps";
 import { filterApps, pageSize, publishedIndex } from "@/lib/directory";
@@ -20,7 +20,9 @@ const conditions = [
 ] as const;
 const picks = ["excalidraw", "photopea", featuredSlug] as const satisfies readonly App["slug"][];
 
-export function Directory({ paused, guarded }: { paused: string[]; guarded: boolean }) {
+export function Directory({ paused, guarded, children, metricsEnabled = false }: {
+  paused: string[]; guarded: boolean; children?: ReactNode; metricsEnabled?: boolean;
+}) {
   const catalog = useMemo(() => publishedIndex(paused), [paused]);
   const categories = [...new Set(catalog.map(({ app }) => app.category))];
   const { saved: bookmarks, toggle, temporaryOnly } = useBookmarks();
@@ -31,7 +33,7 @@ export function Directory({ paused, guarded }: { paused: string[]; guarded: bool
   const library = tab === "保存済み";
   const emptyLibrary = library && saved.size === 0;
   const results = filterApps({ ...view, saved: library ? saved : undefined }, catalog);
-  const onLaunch = useCatalogStats(view, results.length === 0);
+  const activity = useCatalogStats(view, results.length === 0, metricsEnabled);
   const visible = results.slice(0, limit);
   const remaining = results.length - visible.length;
   const cover = tab === "おすすめ" && results.find((app) => app.slug === "squoosh");
@@ -281,12 +283,12 @@ export function Directory({ paused, guarded }: { paused: string[]; guarded: bool
                   app={app}
                   guarded={guarded}
                   variant="listing"
-                  onLaunch={onLaunch}
+                  onLaunch={() => activity({ type: "click", slug: app.slug })}
                   onDetails={() => rememberResults(view, app.slug)}
                   saved={saved.has(app.slug)}
                   onSave={(keyboard) => {
                     if (library && keyboard) removedIndex.current = index;
-                    toggle(app.slug);
+                    if (toggle(app.slug)) activity({ type: "save", slug: app.slug });
                   }}
                 />
               ))}
@@ -342,6 +344,7 @@ export function Directory({ paused, guarded }: { paused: string[]; guarded: bool
           </div>
         )}
       </div>
+      {tab === "おすすめ" && children}
     </section>
   );
 }
