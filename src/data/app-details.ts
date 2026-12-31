@@ -78,6 +78,16 @@ export const observations: Partial<Record<App["slug"], Observation>> = {
     ...mac,
     action: "「x²」を入力して、放物線を描画しました。",
   },
+  carbon: {
+    device: "Mac（Codex内ブラウザ）",
+    checkedOn: "2026-12-31",
+    action: "サンプルの配色をSetiからMonokaiに切り替え、書き出しメニューでPNGを確認しました。画像の保存や共有はしていません。",
+  },
+  jspaint: {
+    device: "Mac（Codex内ブラウザ）",
+    checkedOn: "2026-12-31",
+    action: "白いキャンバスを塗りつぶし、「編集」から「元に戻す」で白に戻しました。",
+  },
 };
 
 export const nextStep: Record<App["slug"], string> = {
@@ -91,4 +101,6 @@ export const nextStep: Record<App["slug"], string> = {
   svgomg: "設定を切り替えて仕上がりと容量を比較",
   geogebra: "「y = 2x²」に変えてグラフの形を比較",
   tldraw: "付箋にアイデアを書き、近いものをひとまとめに",
+  carbon: "「Export」のメニューで画像形式を選択",
+  jspaint: "虫眼鏡で拡大して、鉛筆でマスを塗る",
 };

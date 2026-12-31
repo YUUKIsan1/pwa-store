@@ -65,33 +65,6 @@
     "finalOrigin": "https://tools.pdf24.org",
     "checkedAt": "2026-12-31T11:15:44.176Z"
   },
-  "jspaint": {
-    "version": 2,
-    "passed": [
-      "https",
-      "scripts",
-      "privacy",
-      "redirect",
-      "manifest",
-      "name",
-      "icons",
-      "display",
-      "start"
-    ],
-    "observations": {
-      "scripts": {
-        "count": 0,
-        "trackers": []
-      },
-      "icons": {
-        "checked": 2,
-        "failures": []
-      }
-    },
-    "inputOrigin": "https://jspaint.app",
-    "finalOrigin": "https://jspaint.app",
-    "checkedAt": "2026-12-31T11:15:43.529Z"
-  },
   "pomofocus": {
     "version": 2,
     "passed": [
@@ -175,40 +148,6 @@
     "inputOrigin": "https://www.desmos.com",
     "finalOrigin": "https://www.desmos.com",
     "checkedAt": "2026-12-31T11:15:45.986Z"
-  },
-  "carbon": {
-    "version": 2,
-    "passed": [
-      "https",
-      "hsts",
-      "nosniff",
-      "referrer",
-      "frame",
-      "privacy",
-      "terms",
-      "redirect",
-      "manifest",
-      "name",
-      "icons",
-      "display",
-      "start",
-      "worker"
-    ],
-    "observations": {
-      "scripts": {
-        "count": 2,
-        "trackers": [
-          "googletagmanager.com"
-        ]
-      },
-      "icons": {
-        "checked": 2,
-        "failures": []
-      }
-    },
-    "inputOrigin": "https://carbon.now.sh",
-    "finalOrigin": "https://carbon.now.sh",
-    "checkedAt": "2026-12-31T11:15:45.967Z"
   },
   "regex101": {
     "version": 2,

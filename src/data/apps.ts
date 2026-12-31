@@ -114,6 +114,28 @@ export const apps = [
     tags: ["ホワイトボード", "スケッチ"],
     gettingStarted: "ペンを選んですぐに描画",
   },
+  {
+    slug: "carbon",
+    name: "Carbon",
+    tagline: "コードを画像にする",
+    keywords: ["コードを画像にしたい", "ソースコードを共有したい", "コード画像", "カーボン"],
+    url: "https://carbon.now.sh/",
+    category: "開発",
+    description: "コードの配色や背景を整え、記事やプレゼン資料に使える画像を作れます。",
+    tags: ["コード", "PNG"],
+    gettingStarted: "サンプルコードの配色を「Theme」で選択",
+  },
+  {
+    slug: "jspaint",
+    name: "JS Paint",
+    tagline: "鉛筆でドット絵を描く",
+    keywords: ["ドット絵を描きたい", "ドット絵を作りたい", "ピクセルアート", "ペイント", "絵を描きたい", "画像を回転したい"],
+    url: "https://jspaint.app/",
+    category: "画像編集",
+    description: "拡大したキャンバスに鉛筆で色を置き、細かい線や模様を描けます。画像の回転や反転にも対応します。",
+    tags: ["ドット絵", "ペイント"],
+    gettingStarted: "左の道具から鉛筆を選択",
+  },
 ] as const;
 
 export const categories = [...new Set(apps.map((app) => app.category))];

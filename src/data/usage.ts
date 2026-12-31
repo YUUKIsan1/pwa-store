@@ -72,6 +72,20 @@ export const verifiedUsage: Partial<Record<App["slug"], VerifiedUsage>> = {
     noLogin: true,
     free: true,
   },
+  carbon: {
+    scope: "サンプルコードの配色とプレビュー",
+    source: "https://carbon.now.sh/",
+    checkedOn: "2026-12-31",
+    noLogin: true,
+    free: true,
+  },
+  jspaint: {
+    scope: "塗りつぶしと編集の取り消し",
+    source: "https://jspaint.app/",
+    checkedOn: "2026-12-31",
+    noLogin: true,
+    free: true,
+  },
 };
 
 export function usageLabels(slug: App["slug"]) {

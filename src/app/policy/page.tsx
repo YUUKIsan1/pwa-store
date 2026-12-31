@@ -134,6 +134,14 @@ export default function PolicyPage() {
       </section>
       <CatalogStats />
       <section className="mt-8">
+        <h2 className="font-bold">掲載アイコンのライセンス</h2>
+        <p className="mt-2 text-sm leading-7 text-muted">
+          <a className="text-brand underline" href="/licenses/carbon.txt">Carbon の著作権表示とMITライセンス</a>
+          <br />
+          <a className="text-brand underline" href="/licenses/jspaint.txt">JS Paint の著作権表示とMITライセンス</a>
+        </p>
+      </section>
+      <section className="mt-8">
         <h2 className="font-bold">PWA Store自体の脆弱性を見つけた場合</h2>
         <p className="mt-2 text-sm leading-7 text-muted">
           GitHubで非公開の報告ができない場合は、公開Issueで連絡方法だけをお尋ねください。脆弱性の詳細や再現手順は公開しないでください。
