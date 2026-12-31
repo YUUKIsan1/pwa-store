@@ -5,6 +5,7 @@ import { apps } from "../../src/data/apps";
 import { observations } from "../../src/data/app-details";
 import { verifiedUsage } from "../../src/data/usage";
 import { lastCheck } from "../../src/lib/directory";
+import { collections } from "../../src/lib/discovery";
 import { connect } from "../../src/lib/intake-db";
 
 test.use({ serviceWorkers: "block" });
@@ -43,6 +44,56 @@ async function withOperator(run: (control: (action: "pause" | "restore") => Prom
     await operator.end();
   }
 }
+
+test("public documents return 503 during a listing outage and recover on the next request", async ({ request, page }) => {
+  const url = new URL(process.env.LISTINGS_TEST_URL!);
+  expect(url.hostname).toBe("127.0.0.1");
+  expect(url.pathname).toBe("/pwa_test");
+  const db = connect(url.href);
+  const paths = ["/", "/badges", ...apps.map(app => "/apps/" + app.slug),
+    ...collections.map(item => "/discover/" + item.path)];
+  const headers = { "User-Agent": "Googlebot/2.1" };
+  try {
+    // Only the disposable database is affected. Keep the app running through recovery.
+    await db`alter view listing.paused rename to paused_offline`;
+    try {
+      for (const path of paths) {
+        const response = await request.get(path, { headers, maxRedirects: 0 });
+        expect(response.status(), path).toBe(503);
+        expect(response.headers()["retry-after"]).toBe("300");
+        expect(response.headers()["cache-control"]).toContain("no-store");
+        expect(response.headers()["x-robots-tag"]).toBeUndefined();
+        const html = await response.text();
+        expect(html).toContain("掲載状況を確認できません");
+        expect(html).not.toMatch(/noindex|squoosh|\/open\/|listing\.paused/i);
+      }
+      expect((await request.head(detail)).status()).toBe(503);
+      expect((await page.goto(detail))?.status()).toBe(503);
+      await expect(page.getByRole("heading", { name: "掲載状況を確認できません" })).toBeVisible();
+      expect((await request.get("/sitemap.xml")).status()).toBe(503);
+      for (const path of ["/check", "/policy", "/apps/squoosh.png"]) {
+        expect((await request.get(path)).status(), path).toBe(200);
+      }
+      for (const path of ["/apps/unknown", "/discover/unknown"]) {
+        expect((await request.get(path)).status(), path).toBe(404);
+      }
+    } finally {
+      await db`alter view listing.paused_offline rename to paused`;
+    }
+    await page.getByRole("link", { name: "再読み込み" }).click();
+    await expect(page.getByRole("link", { name: "アプリを開く" })).toHaveAttribute("href", launch);
+    for (const path of paths) {
+      const response = await request.get(path, { headers });
+      expect(response.status(), path).toBe(200);
+      const html = await response.text();
+      expect(html, path).toContain('rel="canonical"');
+      expect(html, path).not.toContain("noindex");
+    }
+    expect(await (await request.get("/sitemap.xml")).text()).toContain(detail);
+  } finally {
+    await db.end();
+  }
+});
 
 test("history restores filters and bookmarks but rechecks the listing before displaying it", async ({ page }) => {
   await withOperator(async (control) => {
@@ -175,6 +226,12 @@ test("empty category keeps a way out and is hidden on home", async ({ page }) =>
     await page.goto("/");
     await expect(page.locator('a[href="/discover/category/productivity"]')).toHaveCount(0);
     await page.goto("/discover/category/productivity");
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+    await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
+    const xml = await (await page.request.get("/sitemap.xml")).text();
+    expect(xml).not.toContain("/discover/category/productivity");
+    expect(xml).not.toContain("/apps/renote");
+    expect(xml).toContain("/discover/new");
     await expect(page.getByText("現在、この一覧で公開中のアプリはありません。")).toBeVisible();
     await page.getByRole("link", { name:"すべてのアプリから探す" }).click();
     await expect(page.getByRole("tab", { name:/すべて/ })).toHaveAttribute("aria-selected","true");
@@ -304,6 +361,8 @@ test("a live suspension protects old launch links, deep links, OG and badges unt
 
     for (const path of [detail + "#diagnosis", "/badges?app=squoosh"]) {
       await page.goto(path);
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+      await expect(page.locator('link[rel="canonical"], meta[property="og:url"]')).toHaveCount(0);
       await expect(page.getByRole("heading", { name: /掲載を一時停止/ })).toBeVisible();
       await expect(page.getByRole("link", { name: "アプリを開く" })).toHaveCount(0);
       await expect(page.getByText(/技術情報・診断結果|埋め込みコード/)).toHaveCount(0);
@@ -317,10 +376,13 @@ test("a live suspension protects old launch links, deep links, OG and badges unt
     expect(svg).toContain("掲載停止中");
     expect(svg).not.toMatch(/Verified|\/100|safety|resolved/);
     expect((await request.get(detail + "/og")).status()).toBe(404);
+    expect(await (await request.get("/sitemap.xml")).text()).not.toContain(detail);
     expect((await request.get("/open/unknown")).status()).toBe(404);
 
     await control("restore");
     await page.goto(detail);
+    await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
+    expect(await (await request.get("/sitemap.xml")).text()).toContain(detail);
     await expect(page.getByRole("link", { name: "アプリを開く" })).toHaveAttribute("href", launch);
     await page.goto("/");
     await page.getByRole("tab", { name: /保存済み/ }).click();

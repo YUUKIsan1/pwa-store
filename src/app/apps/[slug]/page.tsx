@@ -1,10 +1,11 @@
+import { noIndex, publicMetadata } from "@/lib/site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { ArrowUpRight, ChevronDown, Flag, Globe, MonitorCheck, ScanSearch } from "lucide-react";
 import { apps, type App } from "@/data/apps";
-import { listingStatus } from "@/lib/listing-status";
+import { pageListingStatus } from "@/lib/listing-status";
 import { ListingNotice } from "@/components/listing-notice";
 import { ListingHistory } from "@/components/listing-history";
 import { nextStep, observations } from "@/data/app-details";
@@ -33,24 +34,14 @@ async function lookup({ params }: Props) {
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const app = await lookup(props);
-  const status = await listingStatus();
+  const status = await pageListingStatus();
+  if (status.unavailable) return { title: "掲載状況を確認できません" };
   if (status.paused.includes(app.slug)) {
-    return { title: status.unavailable ? "掲載状況を確認できません" : "掲載停止中", robots: { index: false, follow: false } };
+    return { title: "掲載停止中", robots: noIndex };
   }
-  const deployment = process.env.VERCEL_ENV === "production"
-    ? process.env.VERCEL_PROJECT_PRODUCTION_URL
-    : process.env.VERCEL_URL;
-  const url = `https://${deployment || "pwa-store-sigma.vercel.app"}/apps/${app.slug}`;
-  const title = `${app.name}｜${app.tagline} - PWA Store`;
-  const description = app.description;
-  const images = [{ url: `${url}/og`, width: 1200, height: 630, alt: `${app.name} | PWA Store` }];
-  return {
-    title: app.name,
-    description,
-    alternates: { canonical: url },
-    openGraph: { type: "website", siteName: "PWA Store", locale: "ja_JP", url, title, description, images },
-    twitter: { card: "summary_large_image", title, description, images },
-  };
+  return publicMetadata(
+    "/apps/" + app.slug, app.name, app.description, `${app.name}｜${app.tagline} - PWA Store`,
+  );
 }
 
 function Usage({ slug, guarded }: { slug: App["slug"]; guarded: boolean }) {
@@ -124,7 +115,7 @@ function CheckSummary({ report }: { report: Report }) {
 
 export default async function AppDetails(props: Props) {
   const app = await lookup(props);
-  const status = await listingStatus();
+  const status = await pageListingStatus();
   return (
     <ListingHistory status={status}>
       {status.paused.includes(app.slug)

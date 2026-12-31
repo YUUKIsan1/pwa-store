@@ -1,3 +1,4 @@
+import { noIndex, publicMetadata, siteOrigin } from "@/lib/site";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
@@ -19,7 +20,7 @@ const samples = apps.filter((app) => sampleSlugs.has(app.slug)).map(({ slug, nam
 
 // Share one diagnosis between the page and its metadata within this request.
 const diagnose = cache(async (input: string | undefined) => {
-  const share = input && shareUrls(input, (await storeOrigin()) ?? "");
+  const share = input && shareUrls(input, await storeOrigin());
   if (!share) return { error: "診断には、認証情報やクエリを含まない公開URLが必要です。" };
   try {
     await checkBudget(await headers());
@@ -30,28 +31,19 @@ const diagnose = cache(async (input: string | undefined) => {
 });
 
 async function storeOrigin() {
-  const deployment =
-    process.env.VERCEL_ENV === "production"
-      ? process.env.VERCEL_PROJECT_PRODUCTION_URL
-      : process.env.VERCEL_URL;
-  if (deployment) return `https://${deployment}`;
+  if (process.env.STORE_ORIGIN || process.env.VERCEL_ENV) return siteOrigin;
   const host = (await headers()).get("host");
-  if (!host || !/^(?:[a-z0-9.-]+|\[::1\])(?::\d{1,5})?$/i.test(host)) return null;
-  const local = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(host);
-  return `${local ? "http" : "https"}://${host}`;
+  if (host && /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i.test(host)) return "http://" + host;
+  return siteOrigin;
 }
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const { url } = await searchParams;
   if (url === undefined) {
-    return {
-      title: "PWA 安全チェッカー",
-      description: "Webアプリの公開URLから通信設定やPWA対応状況を17項目で自動診断します。",
-    };
+    return publicMetadata("/check", "PWA 安全チェッカー", "Webアプリの公開URLから通信設定やPWA対応状況を17項目で自動診断します。");
   }
   const result = await diagnose(typeof url === "string" ? url : undefined);
-  const robots = { index: false, follow: false };
-  if (!result.report || !URL.canParse(result.share.page)) return { title: "PWAの診断結果", robots };
+  if (!result.report || !URL.canParse(result.share.page)) return { title: "PWAの診断結果", robots: noIndex };
   const { finalOrigin, rank, score, items } = result.report;
   const title = `${new URL(finalOrigin).hostname} の診断結果`;
   const description = `ランク${rank}・${score}点／100点。PWAの対応状況と安全性を${items.length}項目で確認できます。`;
@@ -59,7 +51,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   return {
     title,
     description,
-    robots,
+    robots: noIndex,
     openGraph: {
       title,
       description,

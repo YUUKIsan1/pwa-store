@@ -10,7 +10,7 @@ const subscribe = () => () => {};
 export function useOrigin() {
   return useSyncExternalStore(
     subscribe,
-    () => window.location.origin,
+    () => document.documentElement.dataset.storeOrigin || window.location.origin,
     () => "",
   );
 }

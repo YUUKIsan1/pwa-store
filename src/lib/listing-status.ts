@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { headers } from "next/headers";
 import { connection } from "next/server";
 import { apps } from "../data/apps";
 import { urlKey } from "./application";
@@ -45,13 +46,31 @@ export async function guardedStatus(read: () => Promise<string[]>) {
   }
 }
 
-export const listingStatus = cache(async () => {
+export async function readListingStatus() {
   if (!enabled()) return { guarded: false, paused: [] as string[], unavailable: false };
-  // Request-scoped only, including the page metadata. Keep unconfigured builds independent of a DB.
-  await connection();
   return guardedStatus(async () => {
     const url = process.env.LISTINGS_DATABASE_URL;
     if (!url) throw new Error();
     return readPaused(pool ??= connect(url));
   });
+}
+
+// Launches, badges, metrics and the sitemap always read their own current decisions.
+export const listingStatus = cache(async () => {
+  if (enabled()) await connection();
+  return readListingStatus();
+});
+
+export const pausedHeader = "x-store-paused-slugs";
+
+// Only the documents covered by proxy.ts share its read with the page and metadata.
+export const pageListingStatus = cache(async () => {
+  if (enabled()) {
+    const value = (await headers()).get(pausedHeader);
+    if (value) {
+      const paused: string[] = value === "-" ? [] : value.split(",");
+      return { guarded: true, paused, unavailable: false };
+    }
+  }
+  return listingStatus();
 });

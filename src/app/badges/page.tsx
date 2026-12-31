@@ -1,8 +1,9 @@
+import { noIndex, publicMetadata } from "@/lib/site";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, CodeXml } from "lucide-react";
 import { BadgeEmbed } from "@/components/share-badge";
-import { listingStatus } from "@/lib/listing-status";
+import { pageListingStatus } from "@/lib/listing-status";
 import { ListingNotice } from "@/components/listing-notice";
 import { ListingHistory } from "@/components/listing-history";
 import { apps } from "@/data/apps";
@@ -10,18 +11,21 @@ import checks from "@/data/checks.json";
 import { checkedDate } from "@/lib/checked-date";
 import { lastCheck } from "@/lib/directory";
 
-export const metadata = {
-  title: "Verified 安全バッジ",
-  description: "掲載アプリの診断結果を、WebサイトやREADMEにバッジで表示できます。",
-};
+type Props = { searchParams: Promise<{ app?: string | string[] }> };
 
-export default async function BadgesPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ app?: string | string[] }>;
-}) {
+export async function generateMetadata({ searchParams }: Props) {
+  const title = "Verified 安全バッジ";
+  const { paused, unavailable } = await pageListingStatus();
+  if (unavailable) return { title: "掲載状況を確認できません" };
+  if ((await searchParams).app !== undefined || !apps.some(app => !paused.includes(app.slug))) {
+    return { title: "安全バッジ", robots: noIndex };
+  }
+  return publicMetadata("/badges", title, "掲載アプリの診断結果を、WebサイトやREADMEにバッジで表示できます。");
+}
+
+export default async function BadgesPage({ searchParams }: Props) {
   const { app } = await searchParams;
-  const status = await listingStatus();
+  const status = await pageListingStatus();
   const stopped = typeof app === "string" && status.paused.includes(app);
   return (
     <ListingHistory status={status}>

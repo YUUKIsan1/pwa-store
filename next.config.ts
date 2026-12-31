@@ -20,7 +20,13 @@ const csp = [
 const config: NextConfig = {
   poweredByHeader: false,
   async headers() {
+    const preview = !!process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production";
+    const noIndex = preview ? ["/:path*"] : ["/api/:path*", "/open/:path*", "/check/og", "/report", "/submit"];
     return [
+      ...noIndex.map(source => ({
+        source,
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      })),
       {
         source: "/:path*",
         headers: [

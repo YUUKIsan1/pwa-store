@@ -1,8 +1,9 @@
+import { noIndex } from "@/lib/site";
 import Link from "next/link";
 import { ArrowLeft, ClipboardCheck, LockKeyhole, ScanLine, Store } from "lucide-react";
 import { SubmitForm } from "@/components/submit-form";
 
-export const metadata = { title: "掲載申請" };
+export const metadata = { title: "掲載申請", robots: noIndex };
 
 const steps = [
   [ScanLine, "公開URLを診断", "アプリの設定と、保存する内容を確認してから送信します。"],

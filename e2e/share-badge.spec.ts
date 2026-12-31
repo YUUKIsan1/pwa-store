@@ -86,15 +86,18 @@ test("copy, X and OGP replay the same public path across a redirect", async ({ p
   await clipboard(page);
   await withSites(async (origin, requests) => {
     const query = new URLSearchParams({ url: source });
-    const link = `${origin}/check?${query}`;
-    await page.goto(link);
+    const sharedOrigin = process.env.STORE_ORIGIN || origin;
+    const link = `${sharedOrigin}/check?${query}`;
+    await page.goto(`${origin}/check?${query}`);
     const report = page.getByRole("region", { name: "診断結果" });
     await expect(report).toContainText("https://destination.test");
     const expected = calculateScore(["https", "hsts", "frame", "privacy", "scripts"]);
     const score = String(expected.score);
     await expect(report.locator("b").first()).toHaveText(score);
     await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", link);
-    const image = `${origin}/check/og?${query}`;
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+    await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
+    const image = `${sharedOrigin}/check/og?${query}`;
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", image);
     await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute("content", image);
     const copy = report.getByRole("button", { name: "結果リンクをコピー" });
@@ -113,7 +116,7 @@ test("copy, X and OGP replay the same public path across a redirect", async ({ p
       expect(description).toContain(`${score}点`);
     }
     const beforeImage = requests.length;
-    const png = await page.request.get(image);
+    const png = await page.request.get(`${origin}/check/og?${query}`);
     expect(requests.slice(beforeImage, beforeImage + 2)).toEqual([source, destination]);
     expect(png.headers()["content-type"]).toBe("image/png");
     const data = await png.body();
@@ -149,7 +152,7 @@ test("copy, X and OGP replay the same public path across a redirect", async ({ p
     await expect(report.locator("b").first()).toHaveText(String(homeScore));
     await expect(copy).toBeEnabled();
     const home = new URLSearchParams({ url: "https://destination.test/" });
-    const homeLink = `${origin}/check?${home}`;
+    const homeLink = `${sharedOrigin}/check?${home}`;
     await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", homeLink);
     await expect(page.locator('meta[property="og:description"]')).toHaveAttribute(
       "content",
