@@ -24,6 +24,7 @@ test("only web logins use the pool and every purpose requires its own login", ()
   for (const [purpose, login, valid, invalid] of [
     ["reader", "store_reader", pooled, direct],
     ["intake", "store_intake", pooled, direct],
+    ["metrics", "store_metrics", pooled, direct],
     ["monitor", "store_monitor", direct, pooled],
     ["reviewer", "store_reviewer_01", direct, pooled],
     ["operator", "store_operator_01", direct, pooled],

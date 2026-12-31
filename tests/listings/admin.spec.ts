@@ -92,6 +92,22 @@ async function session(admin: Admin) {
   return (await response.json()).session as string;
 }
 
+test("operators can compare completed periods, with zero denominators marked as unmeasured", async ({ page }) => {
+  await owner`insert into metrics.periods values(metrics.period()-28,30,12,0,0,8,2,40,34,0)`;
+  try {
+    await login(page, await start("operator"));
+    await page.getByText("利用状況の比較（28日ごと）").click();
+    const report = page.locator("details").filter({ hasText: "比較基準" });
+    await expect(report).toContainText("検索0件率　25%（2 / 8）");
+    await expect(report).toContainText("一覧の「試す」クリック率　85%（34 / 40）");
+    await expect(report).toContainText("一覧の保存率　0%（0 / 40）");
+    await expect(report).toContainText("再訪率　40%（12 / 30）");
+    await expect(report).toContainText("保存後の再訪率　未計測");
+  } finally {
+    await owner`delete from metrics.periods where start_day=metrics.period()-28`;
+  }
+});
+
 test("dedicated roles, one-time login, origin, logout and private responses", async () => {
   await expect(startAdmin("reviewer", { db: operator })).rejects.toThrow();
   await expect(startAdmin("operator", { db: owner })).rejects.toThrow();

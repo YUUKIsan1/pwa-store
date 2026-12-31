@@ -67,6 +67,7 @@ export function useBookmarks() {
       return;
     }
     window.dispatchEvent(new Event(changed));
+    return !parseBookmarks(latest).has(slug) && next.has(slug);
   }
 
   return { saved, toggle, temporaryOnly: temporary !== null || raw === null };

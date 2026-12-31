@@ -38,12 +38,15 @@ alter role store_intake password :'rolepwd';
 
 4. [AI審査の試行](ai-review.md)を行う場合だけ、`psql -X -W -v ON_ERROR_STOP=1 -f db/003_ai_reviews.sql` を一度適用します。権限点検は追加テーブルも確認します。
 
+5. [利用状況の全体集計](metrics.md)を使う場合は保守設定の後に004を適用し、専用ログインを追加して再度権限を点検します。
+
 ## 接続情報
 
 | 設定先 | 変数 | ログイン | 点検の引数 |
 | --- | --- | --- | --- |
 | Vercel Production | `SUBMISSIONS_DATABASE_URL` | store_intake | web |
 | Vercel Production | `LISTINGS_DATABASE_URL` | store_reader | web |
+| Vercel Production（任意） | `METRICS_DATABASE_URL` | store_metrics | metrics |
 | GitHub Actions Secret | `LISTINGS_MONITOR_URL` | store_monitor | monitor |
 | 審査担当端末 | `REVIEW_DATABASE_URL` | store_reviewer_01 | reviewer |
 | 掲載担当端末 | `LISTINGS_OPERATOR_URL` | store_operator_01 | operator |

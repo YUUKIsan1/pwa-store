@@ -1,5 +1,7 @@
 import { apps } from "../../src/data/apps";
 import { lastCheck } from "../../src/lib/directory";
+import { rate } from "../../src/lib/catalog-stats";
+import { periodLabel } from "../../src/lib/metrics";
 import { listingHistory, listingStates, pauseReasons, prepareListing, restoreReasons, type ListingEvent } from "../listings";
 import { Back, Refusal, time, versionOf, type Confirm, type Context, type Input } from "./shared";
 
@@ -16,6 +18,29 @@ function Events({ entries }: { entries: ListingEvent[] }) {
   </div>);
 }
 
+async function trends(db: Context["db"]) {
+  const [schema] = await db`select to_regnamespace('metrics') is not null as installed`;
+  if (!schema.installed) return null;
+  const rows = await db`
+    select start_day - date '1970-01-01' as day, browsers, returning_browsers, savers,
+      returning_savers, searches, empty_searches, views, clicked, saved
+    from metrics.summary order by start_day`.catch(() => null);
+  if (!rows) return null; // Optional migration. A missing report cannot block a suspension.
+  return <details className="panel">
+    <summary>利用状況の比較（28日ごと）</summary>
+    <p>参加ブラウザが30以上の確定期間を表示します。再訪は同じ期間の別の日、保存後の再訪は初回保存の翌日以降の利用です。</p>
+    {!rows.length && <p>基準にできる実測値はまだありません。</p>}
+    {rows.map((row, i) => <div className="event" key={row.day}>
+      <strong>{!i && "比較基準　"}{periodLabel(row.day)}</strong>
+      <div>検索0件率　{rate(row.empty_searches, row.searches)}</div>
+      <div>一覧の「試す」クリック率　{rate(row.clicked, row.views)}</div>
+      <div>一覧の保存率　{rate(row.saved, row.views)}</div>
+      <div>再訪率　{rate(row.returning_browsers, row.browsers)}</div>
+      <div>保存後の再訪率　{rate(row.returning_savers, row.savers)}</div>
+    </div>)}
+  </details>;
+}
+
 export async function listings({ db, diagnose }: Context, input: Input, confirm: Confirm) {
   const { action, id } = input;
   if (action === "list") {
@@ -23,6 +48,7 @@ export async function listings({ db, diagnose }: Context, input: Input, confirm:
     const checks = await db`select slug, url, problem, reports, failures, since, last_success from listing.health`;
     return <>
       <span className="eyebrow">掲載担当</span><h1>掲載管理 <em>{apps.length}件</em></h1>
+      {await trends(db)}
       <section className="panel rows">
         {apps.map((app) => {
           const state = lookup(app);

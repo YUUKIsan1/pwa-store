@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
 import { CatalogStats } from "@/components/catalog-stats";
+import { connection } from "next/server";
+import { Participation } from "@/components/participation";
+import { periodStart } from "@/lib/metrics";
+import { metricsEnabled } from "@/lib/store-metrics";
 import { rules } from "@/lib/score";
 
 export const metadata = { title: "安全基準・ポリシー" };
@@ -50,7 +54,8 @@ const ranks = [
   ["D", "0〜39点", "bg-rose-50 text-rose-800"],
 ];
 
-export default function PolicyPage() {
+export default async function PolicyPage() {
+  await connection();
   return (
     <div className="wrap max-w-[860px] pt-3 pb-14 md:pt-6">
       <Link href="/" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand">
@@ -133,6 +138,7 @@ export default function PolicyPage() {
         </Link>
       </section>
       <CatalogStats />
+      <Participation enabled={metricsEnabled()} start={periodStart()} />
       <section className="mt-8">
         <h2 className="font-bold">掲載アイコンのライセンス</h2>
         <p className="mt-2 text-sm leading-7 text-muted">
