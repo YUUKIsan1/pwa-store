@@ -5,7 +5,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { ArrowUpRight, ChevronDown, Flag, Globe, MonitorCheck, ScanSearch } from "lucide-react";
 import { apps, type App } from "@/data/apps";
-import { listingStatus } from "@/lib/listing-status";
+import { pageListingStatus } from "@/lib/listing-status";
 import { ListingNotice } from "@/components/listing-notice";
 import { ListingHistory } from "@/components/listing-history";
 import { nextStep, observations } from "@/data/app-details";
@@ -34,9 +34,10 @@ async function lookup({ params }: Props) {
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const app = await lookup(props);
-  const status = await listingStatus();
+  const status = await pageListingStatus();
+  if (status.unavailable) return { title: "掲載状況を確認できません" };
   if (status.paused.includes(app.slug)) {
-    return { title: status.unavailable ? "掲載状況を確認できません" : "掲載停止中", robots: noIndex };
+    return { title: "掲載停止中", robots: noIndex };
   }
   return publicMetadata(
     "/apps/" + app.slug, app.name, app.description, `${app.name}｜${app.tagline} - PWA Store`,
@@ -114,7 +115,7 @@ function CheckSummary({ report }: { report: Report }) {
 
 export default async function AppDetails(props: Props) {
   const app = await lookup(props);
-  const status = await listingStatus();
+  const status = await pageListingStatus();
   return (
     <ListingHistory status={status}>
       {status.paused.includes(app.slug)

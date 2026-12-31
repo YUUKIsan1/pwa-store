@@ -66,7 +66,7 @@ test("forms, diagnosis results and badge variants stay out of search", async ({ 
 test.describe("domain rehearsal", () => {
   test.use({ serviceWorkers: "block" });
 
-  test("old badge opens the diagnosis and new snippets use the configured domain", async ({ page, baseURL }) => {
+  test.beforeEach(async ({ page, baseURL }) => {
     // Serve both hostnames from loopback. Never request DNS or TLS from a candidate domain.
     await page.route("**/*", async route => {
       const url = new URL(route.request().url());
@@ -75,6 +75,35 @@ test.describe("domain rehearsal", () => {
       const response = await route.fetch({ url: baseURL + url.pathname + url.search, maxRedirects: 0 });
       await route.fulfill({ response });
     });
+  });
+
+  test("manual collection sharing uses the same canonical URL on the old host", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", { value: {
+        async writeText(value: string) {
+          if (!sessionStorage.getItem("allow")) throw new Error("Clipboard denied");
+          sessionStorage.setItem("copied", value);
+        },
+      } });
+    });
+    const path = "/discover/feature/images";
+    await page.goto(legacyOrigin + path + "?from=demo#directory");
+    const copy = page.getByRole("button", { name: "URLをコピー" });
+    await copy.click();
+    const manual = page.getByRole("textbox", { name: "一覧の共有URL" });
+    await expect(manual).toHaveValue(siteOrigin + path);
+    await expect(manual).not.toBeEditable();
+    await manual.focus();
+    expect(await manual.evaluate((node: HTMLInputElement) => node.selectionEnd! - node.selectionStart!))
+      .toBe((siteOrigin + path).length);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.evaluate(() => sessionStorage.setItem("allow", "yes"));
+    await copy.click();
+    await expect(manual).toHaveCount(0);
+    expect(await page.evaluate(() => sessionStorage.getItem("copied"))).toBe(siteOrigin + path);
+  });
+
+  test("old badge opens the diagnosis and new snippets use the configured domain", async ({ page }) => {
     await page.goto(legacyOrigin + "/apps/squoosh#diagnosis");
     await expect(page.locator("#diagnosis")).toBeVisible();
     const snippet = page.locator("pre code").first();

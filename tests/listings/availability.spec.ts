@@ -5,6 +5,7 @@ import { apps } from "../../src/data/apps";
 import { observations } from "../../src/data/app-details";
 import { verifiedUsage } from "../../src/data/usage";
 import { lastCheck } from "../../src/lib/directory";
+import { collections } from "../../src/lib/discovery";
 import { connect } from "../../src/lib/intake-db";
 
 test.use({ serviceWorkers: "block" });
@@ -43,6 +44,56 @@ async function withOperator(run: (control: (action: "pause" | "restore") => Prom
     await operator.end();
   }
 }
+
+test("public documents return 503 during a listing outage and recover on the next request", async ({ request, page }) => {
+  const url = new URL(process.env.LISTINGS_TEST_URL!);
+  expect(url.hostname).toBe("127.0.0.1");
+  expect(url.pathname).toBe("/pwa_test");
+  const db = connect(url.href);
+  const paths = ["/", "/badges", ...apps.map(app => "/apps/" + app.slug),
+    ...collections.map(item => "/discover/" + item.path)];
+  const headers = { "User-Agent": "Googlebot/2.1" };
+  try {
+    // Only the disposable database is affected. Keep the app running through recovery.
+    await db`alter view listing.paused rename to paused_offline`;
+    try {
+      for (const path of paths) {
+        const response = await request.get(path, { headers, maxRedirects: 0 });
+        expect(response.status(), path).toBe(503);
+        expect(response.headers()["retry-after"]).toBe("300");
+        expect(response.headers()["cache-control"]).toContain("no-store");
+        expect(response.headers()["x-robots-tag"]).toBeUndefined();
+        const html = await response.text();
+        expect(html).toContain("掲載状況を確認できません");
+        expect(html).not.toMatch(/noindex|squoosh|\/open\/|listing\.paused/i);
+      }
+      expect((await request.head(detail)).status()).toBe(503);
+      expect((await page.goto(detail))?.status()).toBe(503);
+      await expect(page.getByRole("heading", { name: "掲載状況を確認できません" })).toBeVisible();
+      expect((await request.get("/sitemap.xml")).status()).toBe(503);
+      for (const path of ["/check", "/policy", "/apps/squoosh.png"]) {
+        expect((await request.get(path)).status(), path).toBe(200);
+      }
+      for (const path of ["/apps/unknown", "/discover/unknown"]) {
+        expect((await request.get(path)).status(), path).toBe(404);
+      }
+    } finally {
+      await db`alter view listing.paused_offline rename to paused`;
+    }
+    await page.getByRole("link", { name: "再読み込み" }).click();
+    await expect(page.getByRole("link", { name: "アプリを開く" })).toHaveAttribute("href", launch);
+    for (const path of paths) {
+      const response = await request.get(path, { headers });
+      expect(response.status(), path).toBe(200);
+      const html = await response.text();
+      expect(html, path).toContain('rel="canonical"');
+      expect(html, path).not.toContain("noindex");
+    }
+    expect(await (await request.get("/sitemap.xml")).text()).toContain(detail);
+  } finally {
+    await db.end();
+  }
+});
 
 test("history restores filters and bookmarks but rechecks the listing before displaying it", async ({ page }) => {
   await withOperator(async (control) => {

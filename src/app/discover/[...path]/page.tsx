@@ -8,7 +8,7 @@ import { ListingHistory } from "@/components/listing-history";
 import { ListingNotice } from "@/components/listing-notice";
 import { ShareCollection } from "@/components/share-collection";
 import { collections, selectApps } from "@/lib/discovery";
-import { listingStatus } from "@/lib/listing-status";
+import { pageListingStatus } from "@/lib/listing-status";
 import { discoveryMetricsEnabled } from "@/lib/store-metrics";
 
 type Props = { params: Promise<{ path: string[] }> };
@@ -21,15 +21,16 @@ async function resolvePage({ params }: Props) {
 }
 
 export async function generateMetadata(props: Props) {
-  const [page, status] = await Promise.all([resolvePage(props), listingStatus()]);
-  if (status.unavailable || !selectApps(page, publishedIndex(status.paused)).length) {
+  const [page, status] = await Promise.all([resolvePage(props), pageListingStatus()]);
+  if (status.unavailable) return { title: "掲載状況を確認できません" };
+  if (!selectApps(page, publishedIndex(status.paused)).length) {
     return { title: page.title, robots: noIndex };
   }
   return publicMetadata("/discover/" + page.path, page.title, page.description);
 }
 
 export default async function Discover(props: Props) {
-  const [page, status] = await Promise.all([resolvePage(props), listingStatus()]);
+  const [page, status] = await Promise.all([resolvePage(props), pageListingStatus()]);
   const label = { new: "新着", category: "カテゴリ", feature: "用途別特集" }[page.entry];
   return (
     <ListingHistory status={status}>
