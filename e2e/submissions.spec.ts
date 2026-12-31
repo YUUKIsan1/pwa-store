@@ -48,6 +48,8 @@ test("diagnosed path, preview and same-code retry stay inside the store", async 
   await expect(confirm).toContainText(email);
   await expect(confirm).toContainText("30日");
   await expect(confirm).toContainText("運営だけ");
+  await expect(confirm).toContainText("運営端末内のAI");
+  await expect(confirm).toContainText("外部のAIサービスへの送信や、AIによる掲載の決定は行いません");
   expect(requests).toHaveLength(0);
   await page.getByRole("button", { name: "申請を送信する" }).click();
   await expect(confirm.getByRole("alert")).toContainText("通信が途切れました");
