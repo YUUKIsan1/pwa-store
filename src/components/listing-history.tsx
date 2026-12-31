@@ -1,11 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { listingStatus } from "@/lib/listing-status";
 import { preserveDirectoryHistory } from "./directory-history";
 
 type Props = { status: Awaited<ReturnType<typeof listingStatus>>; children: ReactNode };
+
+export const ListingVisible = createContext(true);
 
 // The router can restore an earlier server response without contacting the server.
 // Track that response by identity, so identical results from a fresh read still count as fresh.
@@ -44,7 +46,9 @@ function GuardedView({ status, children }: Props) {
   return (
     <>
       {stale === status && <p role="status" className="wrap py-12 text-center">掲載状況を確認しています…</p>}
-      <div hidden={stale === status}>{children}</div>
+      <div hidden={stale === status}>
+        <ListingVisible value={stale !== status}>{children}</ListingVisible>
+      </div>
     </>
   );
 }

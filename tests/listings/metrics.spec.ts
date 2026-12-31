@@ -129,6 +129,86 @@ test("entry metrics require separate consent and never add ranking votes", async
   }
 });
 
+test("restoring a collection keeps one measured search including later saves and clicks", async ({ page, context }) => {
+  const posts: { entry: string; type: string; view: string; mode: string }[] = [];
+  page.on("request", request => {
+    if (request.url().endsWith("/api/metrics") && request.postDataJSON().entry) posts.push(request.postDataJSON());
+  });
+  await context.route("**/open/squoosh", route => route.fulfill({ body: "App" }));
+  await page.goto("/policy");
+  await page.getByRole("checkbox", { name: /入口別の集計/ }).check();
+  await page.getByRole("button", { name: "同意して今回の全体集計に参加" }).click();
+  const stop = page.getByRole("button", { name: "全体集計を停止して記録を削除" });
+  await expect(stop).toBeEnabled();
+  const db = localTestDatabase();
+  try {
+    for (const path of ["new", "feature/images", "category/images"]) {
+      const entry = path.split("/")[0];
+      await page.goto("/discover/" + path);
+      const search = page.getByRole("searchbox");
+      await search.fill("写真を軽くしたい");
+      const actions = () => posts.filter(item => item.entry === entry && item.mode === "search");
+      await expect.poll(() => actions().length).toBe(1);
+      await page.getByRole("link", { name: "Squooshの詳細" }).click();
+      await page.getByRole("link", { name: "アプリ一覧に戻る" }).click();
+      await expect(search).toHaveValue("写真を軽くしたい");
+      await page.waitForTimeout(950);
+      await page.getByRole("button", { name: "Squooshを保存" }).click();
+      const popup = page.waitForEvent("popup");
+      await page.getByRole("link", { name: /^Squooshを試す/ }).click();
+      await (await popup).close();
+      await expect.poll(() => actions().some(item => item.type === "click")).toBe(true);
+      expect(actions().map(item => item.type)).toEqual(["view", "save", "click"]);
+      expect(new Set(actions().map(item => item.view)).size).toBe(1);
+      await expect.poll(async () => Array.from(await db`
+        select clicked, saved from metrics.entry_views where source=${entry} and mode='search'`))
+        .toEqual([{ clicked: true, saved: true }]);
+      await page.getByRole("button", { name: "Squooshの保存を解除" }).click();
+      await search.fill("Squoosh");
+      await expect.poll(() => actions().length).toBe(4);
+      expect(actions()[3].view).not.toBe(actions()[0].view);
+    }
+  } finally {
+    await db.end();
+    await page.goto("/policy");
+    await stop.click();
+    await expect(page.locator("#participation")).toContainText("今回の参加記録を削除しました");
+  }
+});
+
+test("a new participation starts a distinct view when returning to the same collection", async ({ page, context }) => {
+  const views: string[] = [];
+  const requests: string[] = [];
+  await context.route("**/api/metrics", route => {
+    const { type, view } = route.request().postDataJSON();
+    requests.push(route.request().postData()!);
+    if (type === "view") views.push(view);
+    return route.fulfill({ json: type === "join" ? { key: crypto.randomUUID() } : {} });
+  });
+  const policy = await context.newPage();
+  await policy.goto("/policy");
+  const stop = policy.getByRole("button", { name: "全体集計を停止して記録を削除" });
+  const join = async () => {
+    await policy.getByRole("checkbox", { name: /入口別の集計/ }).check();
+    await policy.getByRole("button", { name: "同意して今回の全体集計に参加" }).click();
+    await expect(stop).toBeEnabled();
+  };
+  await join();
+  await page.goto("/discover/category/images");
+  await expect.poll(() => views.length).toBe(1);
+  const participation = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!), participationKey);
+  expect(await page.evaluate(() => JSON.stringify(history.state))).not.toContain(participation.key);
+  expect(requests.join("")).not.toContain(participation.discoveryScope);
+  await page.getByRole("link", { name: "Squooshの詳細" }).click();
+  const back = page.getByRole("link", { name: "アプリ一覧に戻る" });
+  await expect(back).toBeVisible();
+  await stop.click();
+  await join();
+  await back.click();
+  await expect.poll(() => views.length).toBe(2);
+  expect(views[1]).not.toBe(views[0]);
+});
+
 test("only the completed period is labelled and linked as popular", async ({ page }) => {
   const db = localTestDatabase();
   try {

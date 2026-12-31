@@ -95,6 +95,55 @@ test("a listing refresh keeps the scroll offset after returning to new arrivals"
   await page.getByRole("link", { name: "アプリ一覧に戻る" }).click();
   await expect(last).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(before, 0);
+  await page.evaluate(() => window.scrollTo(0, 280));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(280);
+  await page.goForward();
+  await expect(page.getByRole("link", { name: "アプリ一覧に戻る" })).toBeVisible();
+  await page.goBack();
+  await expect(last).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(280);
+  await page.getByRole("navigation", { name: "メイン" }).getByRole("link", { name: "URL診断" }).click();
+  await expect(page).toHaveURL(/\/check$/);
+  await page.goBack();
+  await expect(last).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test("a hidden collection waits for the recheck before measuring a changed search result", async ({ page }) => {
+  const modes: string[] = [];
+  await page.route("**/api/metrics", route => {
+    const { type, mode } = route.request().postDataJSON();
+    if (type === "view") modes.push(mode);
+    return route.fulfill({ json: type === "join" ? { key: crypto.randomUUID() } : {} });
+  });
+  await page.goto("/policy");
+  await page.getByRole("checkbox", { name: /入口別の集計/ }).check();
+  await page.getByRole("button", { name: "同意して今回の全体集計に参加" }).click();
+  await expect(page.getByRole("button", { name: "全体集計を停止して記録を削除" })).toBeEnabled();
+  await withOperator(async control => {
+    await page.goto("/discover/new");
+    await page.getByRole("searchbox").fill("写真を軽くしたい");
+    await page.getByRole("link", { name: "Squooshの詳細" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Squoosh");
+    await control("pause");
+    modes.length = 0;
+    let release!: () => void;
+    const waiting = new Promise<void>(resolve => { release = resolve; });
+    await page.route(url => url.pathname === "/discover/new", async route => {
+      await waiting;
+      await route.continue();
+    });
+    try {
+      await page.getByRole("link", { name: "アプリ一覧に戻る" }).click();
+      await expect(page.getByText("掲載状況を確認しています…")).toBeVisible();
+      await page.waitForTimeout(1000);
+      expect(modes).toEqual([]);
+    } finally {
+      release();
+    }
+    await expect(page.getByText("条件に合うアプリがありません。")).toBeVisible();
+    await expect.poll(() => modes).toEqual(["empty"]);
+  });
 });
 
 test("a collection rechecks on back, hides a paused app in all entries and restores it", async ({ page }) => {

@@ -1,15 +1,16 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, Bookmark, Check, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
 import { featuredSlug, type App } from "@/data/apps";
 import { filterApps, pageSize, publishedIndex } from "@/lib/directory";
 import { selectApps, type Collection } from "@/lib/discovery";
 import { AppCard } from "./app-card";
-import { currentResults, forgetResults, rememberResults, updateResults, type DirectoryView } from "./directory-history";
+import { currentResults, forgetResults, rememberResults, trackCollectionScroll, updateResults, type DirectoryView } from "./directory-history";
 import { openDirectoryEvent } from "./directory-link";
 import { useCatalogStats } from "./use-catalog-stats";
 import { useBookmarks } from "./use-bookmarks";
+import { ListingVisible } from "./listing-history";
 
 const tabs = ["おすすめ", "すべて", "保存済み"] as const;
 const defaults = {
@@ -37,7 +38,9 @@ export function Directory({ paused, guarded, children, collection, metricsEnable
   const library = tab === "保存済み";
   const emptyLibrary = library && saved.size === 0;
   const results = filterApps({ ...view, saved: library ? saved : undefined }, catalog);
-  const activity = useCatalogStats(view, results.length === 0, metricsEnabled && catalog.length > 0, collection?.entry);
+  const listingVisible = useContext(ListingVisible);
+  const collectionPath = collection?.path;
+  const activity = useCatalogStats(view, results.length === 0, metricsEnabled && catalog.length > 0, listingVisible, collection?.entry);
   const visible = results.slice(0, limit);
   const remaining = results.length - visible.length;
   const cover = tab === "おすすめ" && results.find((app) => app.slug === "squoosh");
@@ -54,40 +57,37 @@ export function Directory({ paused, guarded, children, collection, metricsEnable
   const removedIndex = useRef<number | null>(null);
 
   function update(changes: Partial<DirectoryView>) {
-    updateResults(changes);
+    updateResults(view, changes);
     setView((previous) => ({ ...previous, ...changes }));
   }
 
   // 詳細からの履歴移動は復元し、ヘッダーと直リンクからは全件を表示する。
   useLayoutEffect(() => {
-    let frame: number;
     function openDirectory() {
-      if (collection) return;
+      if (collectionPath) return;
       forgetResults();
       setView({ ...defaults, tab: "すべて", filtersOpen: false });
     }
     function syncHistory() {
-      if (window.location.pathname !== (collection ? "/discover/" + collection.path : "/")) return;
+      if (window.location.pathname !== (collectionPath ? "/discover/" + collectionPath : "/")) return;
       const restored = currentResults();
-      if (restored) {
-        setView(restored);
-        const position = window.history.state?.collectionScroll;
-        if (collection && typeof position === "number") {
-          frame = requestAnimationFrame(() => window.scrollTo(0, position));
-        }
-      } else if (window.location.hash === "#directory") openDirectory();
+      if (restored) setView(restored);
+      else if (window.location.hash === "#directory") openDirectory();
     }
     syncHistory();
     window.addEventListener("popstate", syncHistory);
     window.addEventListener("hashchange", syncHistory);
     window.addEventListener(openDirectoryEvent, openDirectory);
     return () => {
-      cancelAnimationFrame(frame);
       window.removeEventListener("popstate", syncHistory);
       window.removeEventListener("hashchange", syncHistory);
       window.removeEventListener(openDirectoryEvent, openDirectory);
     };
-  }, [collection]);
+  }, [collectionPath]);
+
+  useLayoutEffect(() => {
+    if (collectionPath && listingVisible) return trackCollectionScroll("/discover/" + collectionPath);
+  }, [collectionPath, listingVisible]);
 
   useLayoutEffect(() => {
     if (firstNewCard.current) {

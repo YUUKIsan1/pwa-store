@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef } from "react";
 import { countActivity, parseStats, statsKey, todayJst, type Activity } from "@/lib/catalog-stats";
-import type { DirectoryView } from "./directory-history";
+import { collectionSample, saveCollectionSample, type DirectoryView } from "./directory-history";
 import { participationKey, type Entry } from "@/lib/metrics";
 import { share } from "./participation";
 
@@ -26,13 +26,14 @@ function record(event: Activity) {
   }
 }
 
-export function useCatalogStats(view: DirectoryView, empty: boolean, enabled: boolean, entry?: Entry) {
+export function useCatalogStats(view: DirectoryView, empty: boolean, enabled: boolean, visible: boolean, entry?: Entry) {
   const { tab, category, rank, order, free, noLogin } = view;
   const term = view.term.trim();
   type Action = { type: "click" | "save"; slug: string };
   const action = useRef<((event: Action) => void) | null>(null);
 
   useLayoutEffect(() => {
+    if (!visible) return;
     let counted = false;
     let clicked = false;
     const listing = tab === "すべて";
@@ -40,16 +41,22 @@ export function useCatalogStats(view: DirectoryView, empty: boolean, enabled: bo
 
     function observe(event?: Action) {
       if (document.hidden && !event) return;
-      if (enabled) share((key) => {
+      if (enabled) share((key, scope) => {
         const day = todayJst();
-        if (!shared || shared.key !== key) shared = { key, day, id: crypto.randomUUID() };
-        else if (!event) {
-          if (shared.day === day) return null;
-          shared.day = day;
-          return { type: "visit" };
+        const mode = !listing || (empty && !term) ? "visit" : empty ? "empty" : term ? "search" : "browse";
+        if (shared?.key !== key) {
+          const prior = entry && scope ? collectionSample(scope, mode) : undefined;
+          shared = prior && { key, id: prior.id, day: prior.day };
         }
-        if (!listing || (empty && !term)) return { type: "visit" };
-        const mode = empty ? "empty" : term ? "search" : "browse";
+        const repeat = !!shared;
+        if (!shared || shared.day !== day) {
+          shared = { key, day, id: shared?.id ?? crypto.randomUUID() };
+          if (entry && scope) saveCollectionSample(scope, mode, shared.id, day);
+          if (repeat && !event) return { type: "visit" };
+        } else if (!event) {
+          return null;
+        }
+        if (mode === "visit") return { type: "visit" };
         return { ...(event ?? { type: "view" }), mode, view: shared.id };
       }, entry);
       // The independent local study keeps its original timing and event definitions.
@@ -91,7 +98,7 @@ export function useCatalogStats(view: DirectoryView, empty: boolean, enabled: bo
       window.removeEventListener("storage", sync);
       document.removeEventListener("visibilitychange", schedule);
     };
-  }, [tab, term, category, rank, order, free, noLogin, empty, enabled, entry]);
+  }, [tab, term, category, rank, order, free, noLogin, empty, enabled, visible, entry]);
 
   return (event: Action) => action.current?.(event);
 }

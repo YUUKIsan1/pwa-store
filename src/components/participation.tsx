@@ -5,7 +5,7 @@ import { isCode } from "@/lib/application";
 import { participationKey, periodLabel, periodStart, type Entry, type Message, type Sample } from "@/lib/metrics";
 
 const changed = "pwa-store:participation-changed";
-type Participation = { start: number; key: string; stopped: boolean; discovery: boolean };
+type Participation = { start: number; key: string; stopped: boolean; discovery: boolean; discoveryScope?: string };
 
 function subscribe(notify: () => void) {
   window.addEventListener("storage", notify);
@@ -29,7 +29,8 @@ function parse(value: string | null): Participation | null {
   try {
     const data = JSON.parse(value);
     if (isCode(data?.key) && data.start === periodStart() && typeof data.stopped === "boolean") {
-      return { start: data.start, key: data.key, stopped: data.stopped, discovery: data.discovery === true };
+      return { start: data.start, key: data.key, stopped: data.stopped, discovery: data.discovery === true,
+        discoveryScope: isCode(data.discoveryScope) ? data.discoveryScope : undefined };
     }
   } catch {
     // Corrupt storage never signals consent.
@@ -50,7 +51,7 @@ function post(message: Message) {
   });
 }
 
-export function share(build: (key: string) => Sample | null, entry?: Entry) {
+export function share(build: (key: string, discoveryScope?: string) => Sample | null, entry?: Entry) {
   const value = raw();
   if (!value) return;
   const state = parse(value);
@@ -59,7 +60,7 @@ export function share(build: (key: string) => Sample | null, entry?: Entry) {
     return;
   }
   if (!state.stopped && (!entry || state.discovery) && typeof crypto.randomUUID === "function") {
-    const sample = build(state.key);
+    const sample = build(state.key, state.discoveryScope);
     if (!sample) return;
     // No queue, retry or backfill. Losing a sample must not interrupt a launch.
     void post({ ...sample, key: state.key, entry }).catch(() => {});
@@ -93,7 +94,10 @@ export function Participation({ enabled, start, discoveryEnabled }: { enabled: b
         if (!isCode(key)) throw new Error();
         try {
           if (start !== periodStart() || raw() !== null) throw new Error();
-          write({ start, key, stopped: false, discovery: discoveryEnabled && discovery });
+          const optedIn = discoveryEnabled && discovery;
+          // This local marker distinguishes re-enrolment without putting the participation key in history.
+          write({ start, key, stopped: false, discovery: optedIn,
+            discoveryScope: optedIn ? crypto.randomUUID() : undefined });
           setDiscovery(false);
         } catch {
           void post({ type: "delete", key }).catch(() => {});
@@ -136,6 +140,7 @@ export function Participation({ enabled, start, discoveryEnabled }: { enabled: b
           入口別の集計にも協力する（任意）
         </label> : <strong>入口別の集計{state?.discovery && !state.stopped && discoveryEnabled ? "にも参加中" : "はオフです"}</strong>}
         <p>新着・用途別特集・カテゴリでの利用日と、上記と同じ一覧の操作を入口の種類別に集計します。特集名、カテゴリ名、検索語は送りません。人気ランキングには含めません。期間と削除方法は全体集計と共通です。参加中に設定を変えるには全体集計を停止・削除してから再参加してください。</p>
+        <p>戻る操作で同じ一覧を二重に数えないよう、タブの履歴に一覧ID・入口・結果区分・利用日と再参加を区別する乱数を残します。この乱数は端末外に送りません。</p>
       </div>}
       {!enabled && <p className="mt-4 text-sm text-muted">現在、全体集計を休止しています。</p>}
       {(enabled || value) &&
