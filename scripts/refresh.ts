@@ -151,10 +151,14 @@ export function reviewOutput(run: { failed: number; attention?: boolean }) {
   return `needs_review=${run.failed > 0 || !!run.attention}\n`;
 }
 
+export function refreshCatalog(previous: Records, inspect: Inspect = inspectRecord) {
+  return refresh(apps, previous, inspect);
+}
+
 async function main() {
   const path = "src/data/checks.json";
   const previous: Records = JSON.parse(await readFile(path, "utf8"));
-  const run = await refresh(apps, previous);
+  const run = await refreshCatalog(previous);
   console.log(run.summary);
   const { attention, summary } = await monitor(run.observations);
   if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, summary + "\n");

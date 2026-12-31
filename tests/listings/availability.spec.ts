@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { candidates } from "../../catalog/pending";
 import { decideListing } from "../../scripts/listings";
 import { apps } from "../../src/data/apps";
 import { observations } from "../../src/data/app-details";
@@ -82,6 +83,21 @@ test("history restores filters and bookmarks but rechecks the listing before dis
     await expect(open).toHaveAttribute("href", launch);
     expect(await page.evaluate(() => performance.timeOrigin)).toBe(initial);
   });
+});
+
+test("guarded launches cover the public catalog and exclude every pending app", async ({ request }) => {
+  for (const { slug, url } of apps) {
+    const response = await request.get(`/open/${slug}`, { maxRedirects: 0 });
+    expect(response.status(), slug).toBe(307);
+    expect(response.headers().location, slug).toBe(url);
+  }
+  for (const { slug } of candidates) {
+    for (const suffix of ["", "?source=usage", "?source=screen"]) {
+      const response = await request.get(`/open/${slug}${suffix}`, { maxRedirects: 0 });
+      expect(response.status(), slug + suffix).toBe(404);
+      expect(response.headers().location).toBeUndefined();
+    }
+  }
 });
 
 test("source redirects use only the registered URL, including its query or fragment", async ({ request }) => {

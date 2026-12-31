@@ -31,7 +31,7 @@
     },
     "inputOrigin": "https://www.bentopdf.com",
     "finalOrigin": "https://www.bentopdf.com",
-    "checkedAt": "2026-12-29T03:21:38.798Z"
+    "checkedAt": "2026-12-31T11:15:43.057Z"
   },
   "pdf24": {
     "version": 2,
@@ -44,6 +44,7 @@
       "scripts",
       "privacy",
       "terms",
+      "redirect",
       "manifest",
       "name",
       "icons",
@@ -62,7 +63,7 @@
     },
     "inputOrigin": "https://tools.pdf24.org",
     "finalOrigin": "https://tools.pdf24.org",
-    "checkedAt": "2026-12-29T03:21:39.082Z"
+    "checkedAt": "2026-12-31T11:15:44.176Z"
   },
   "jspaint": {
     "version": 2,
@@ -89,7 +90,7 @@
     },
     "inputOrigin": "https://jspaint.app",
     "finalOrigin": "https://jspaint.app",
-    "checkedAt": "2026-12-29T03:21:39.282Z"
+    "checkedAt": "2026-12-31T11:15:43.529Z"
   },
   "pomofocus": {
     "version": 2,
@@ -122,7 +123,7 @@
     },
     "inputOrigin": "https://pomofocus.io",
     "finalOrigin": "https://pomofocus.io",
-    "checkedAt": "2026-12-29T03:21:43.578Z"
+    "checkedAt": "2026-12-31T11:15:44.288Z"
   },
   "stackedit": {
     "version": 2,
@@ -150,7 +151,7 @@
     },
     "inputOrigin": "https://stackedit.io",
     "finalOrigin": "https://stackedit.io",
-    "checkedAt": "2026-12-29T03:21:43.670Z"
+    "checkedAt": "2026-12-31T11:15:44.992Z"
   },
   "desmos": {
     "version": 2,
@@ -173,7 +174,7 @@
     },
     "inputOrigin": "https://www.desmos.com",
     "finalOrigin": "https://www.desmos.com",
-    "checkedAt": "2026-12-29T03:21:48.076Z"
+    "checkedAt": "2026-12-31T11:15:45.986Z"
   },
   "carbon": {
     "version": 2,
@@ -207,7 +208,7 @@
     },
     "inputOrigin": "https://carbon.now.sh",
     "finalOrigin": "https://carbon.now.sh",
-    "checkedAt": "2026-12-29T03:21:52.244Z"
+    "checkedAt": "2026-12-31T11:15:45.967Z"
   },
   "regex101": {
     "version": 2,
@@ -218,6 +219,7 @@
       "referrer",
       "frame",
       "scripts",
+      "redirect",
       "manifest",
       "name",
       "icons",
@@ -237,7 +239,7 @@
     },
     "inputOrigin": "https://regex101.com",
     "finalOrigin": "https://regex101.com",
-    "checkedAt": "2026-12-29T03:21:54.461Z"
+    "checkedAt": "2026-12-31T11:15:48.837Z"
   },
   "osm": {
     "version": 2,
@@ -270,7 +272,7 @@
     },
     "inputOrigin": "https://www.openstreetmap.org",
     "finalOrigin": "https://www.openstreetmap.org",
-    "checkedAt": "2026-12-29T03:21:47.845Z"
+    "checkedAt": "2026-12-31T11:15:47.682Z"
   },
   "lichess": {
     "version": 2,
@@ -301,6 +303,6 @@
     },
     "inputOrigin": "https://lichess.org",
     "finalOrigin": "https://lichess.org",
-    "checkedAt": "2026-12-29T03:21:56.060Z"
+    "checkedAt": "2026-12-31T11:15:46.569Z"
   }
 }

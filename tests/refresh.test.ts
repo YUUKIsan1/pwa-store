@@ -1,6 +1,9 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
-import { diagnosticConcurrency, refresh, reviewOutput } from "../scripts/refresh";
+import { candidates } from "../catalog/pending";
+import { diagnosticConcurrency, refresh, refreshCatalog, reviewOutput } from "../scripts/refresh";
+import { apps } from "../src/data/apps";
+import checks from "../src/data/checks.json";
 import { CheckError } from "../src/lib/network";
 import { rules, type CheckRecord } from "../src/lib/score";
 
@@ -18,6 +21,21 @@ function record(url: string, passed = full): CheckRecord {
     observations: { scripts: { count: 1, trackers: [] } },
   };
 }
+test("weekly checks visit exactly the published URLs and never add pending records", async () => {
+  const visited: string[] = [];
+  const run = await refreshCatalog({}, async (url) => {
+    visited.push(url);
+    return record(url);
+  });
+  assert.equal(run.failed, 0);
+  assert.deepEqual(visited.sort(), apps.map(({ url }) => url).sort());
+  assert.deepEqual(Object.keys(run.records).sort(), Object.keys(checks).sort());
+  for (const { slug, url } of candidates) {
+    assert.ok(!visited.includes(url), slug);
+    assert.ok(!Object.hasOwn(run.records, slug), slug);
+  }
+});
+
 const good = record(app.url);
 const lower = record(
   app.url,
