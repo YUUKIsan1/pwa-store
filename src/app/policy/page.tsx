@@ -4,7 +4,7 @@ import { CatalogStats } from "@/components/catalog-stats";
 import { connection } from "next/server";
 import { Participation } from "@/components/participation";
 import { periodStart } from "@/lib/metrics";
-import { metricsEnabled } from "@/lib/store-metrics";
+import { discoveryMetricsEnabled, metricsEnabled } from "@/lib/store-metrics";
 import { rules } from "@/lib/score";
 
 export const metadata = { title: "安全基準・ポリシー" };
@@ -138,7 +138,7 @@ export default async function PolicyPage() {
         </Link>
       </section>
       <CatalogStats />
-      <Participation enabled={metricsEnabled()} start={periodStart()} />
+      <Participation enabled={metricsEnabled()} start={periodStart()} discoveryEnabled={discoveryMetricsEnabled()} />
       <section className="mt-8">
         <h2 className="font-bold">掲載アイコンのライセンス</h2>
         <p className="mt-2 text-sm leading-7 text-muted">

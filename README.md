@@ -100,6 +100,10 @@ npm start
 - 診断先の不一致や未処理の重大な通報は優先して確認します。到達不能や不安定な結果は時間をおいて再実行します。単発の障害や通報だけで自動的に掲載を取り消すことはありません。
 - 自動PRの作成には、リポジトリの [GitHub Actions設定](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository) でPRの作成・承認の許可が必要です。既定の権限は読み取り専用のままで構いません。自動承認・自動マージは行いません。更新PRのチェックが承認待ちの場合は、変更を確認してから「Approve workflows to run」を選択します。
 
+## 新着・用途別の特集・カテゴリ
+
+トップの「おすすめ」から新着、3本の特集、5カテゴリに移動できます。各ページで一覧内の検索、絞り込み、保存、起動ができます。「URLをコピー」は検索語を含まないページのリンクをコピーします。[掲載日・特集の編集手順](docs/catalog.md#新着と用途別特集カテゴリ)と[入口別の任意集計](docs/metrics.md#入口別の比較30)も参照してください。
+
 ## 掲載数を増やすとき
 
 運営の判断を待つ候補は [catalog/pending](catalog/pending) に置き、掲載先とアイコンのURLを[出典一覧](docs/catalog-sources.json)に記録します。[掲載と計測の記録](docs/catalog.md) に候補を公開する手順、100件を想定した負荷試験と利用テストの手順をまとめています。承認済みの掲載データから診断サンプルを4件選び、一覧は12件ずつ表示します。検索は掲載全件が対象です。週次診断は5件ずつ実行します。ローカルの負荷比較は `npm run benchmark:catalog` で再現できます。

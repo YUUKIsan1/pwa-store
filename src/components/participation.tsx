@@ -2,10 +2,10 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { isCode } from "@/lib/application";
-import { participationKey, periodLabel, periodStart, type Message, type Sample } from "@/lib/metrics";
+import { participationKey, periodLabel, periodStart, type Entry, type Message, type Sample } from "@/lib/metrics";
 
 const changed = "pwa-store:participation-changed";
-type Participation = { start: number; key: string; stopped: boolean };
+type Participation = { start: number; key: string; stopped: boolean; discovery: boolean };
 
 function subscribe(notify: () => void) {
   window.addEventListener("storage", notify);
@@ -29,7 +29,7 @@ function parse(value: string | null): Participation | null {
   try {
     const data = JSON.parse(value);
     if (isCode(data?.key) && data.start === periodStart() && typeof data.stopped === "boolean") {
-      return { start: data.start, key: data.key, stopped: data.stopped };
+      return { start: data.start, key: data.key, stopped: data.stopped, discovery: data.discovery === true };
     }
   } catch {
     // Corrupt storage never signals consent.
@@ -50,7 +50,7 @@ function post(message: Message) {
   });
 }
 
-export function share(build: (key: string) => Sample | null) {
+export function share(build: (key: string) => Sample | null, entry?: Entry) {
   const value = raw();
   if (!value) return;
   const state = parse(value);
@@ -58,18 +58,19 @@ export function share(build: (key: string) => Sample | null) {
     try { write(null); } catch { /* Storage may be read-only. */ }
     return;
   }
-  if (!state.stopped && typeof crypto.randomUUID === "function") {
+  if (!state.stopped && (!entry || state.discovery) && typeof crypto.randomUUID === "function") {
     const sample = build(state.key);
     if (!sample) return;
     // No queue, retry or backfill. Losing a sample must not interrupt a launch.
-    void post({ ...sample, key: state.key }).catch(() => {});
+    void post({ ...sample, key: state.key, entry }).catch(() => {});
   }
 }
 
-export function Participation({ enabled, start }: { enabled: boolean; start: number }) {
+export function Participation({ enabled, start, discoveryEnabled }: { enabled: boolean; start: number; discoveryEnabled: boolean }) {
   const value = useSyncExternalStore(subscribe, raw, () => null);
   const state = parse(value);
   const [pending, setPending] = useState(false);
+  const [discovery, setDiscovery] = useState(false);
   const [notice, setNotice] = useState("");
 
   async function toggle() {
@@ -92,7 +93,8 @@ export function Participation({ enabled, start }: { enabled: boolean; start: num
         if (!isCode(key)) throw new Error();
         try {
           if (start !== periodStart() || raw() !== null) throw new Error();
-          write({ start, key, stopped: false });
+          write({ start, key, stopped: false, discovery: discoveryEnabled && discovery });
+          setDiscovery(false);
         } catch {
           void post({ type: "delete", key }).catch(() => {});
           throw new Error();
@@ -127,6 +129,14 @@ export function Participation({ enabled, start }: { enabled: boolean; start: num
         <p className="mt-2">再訪率は利用したブラウザのうち、期間内に別の日にも利用した割合です。保存後の再訪は保存したブラウザのうち、保存の翌日以降にも利用した割合です。</p>
         <p className="mt-2">前の28日間に30ブラウザ以上の利用があり、3日以上にわたって10ブラウザ以上が「試す」を押した掲載中のアプリが3件以上あるとき、ブラウザ数の多い順に上位3位まで表示します。同数は同順位です。実際の起動やインストールは計測しません。</p>
       </details>
+      {(discoveryEnabled || state?.discovery) && <div className="mt-4 rounded-xl bg-mist px-4 py-3 text-sm leading-6">
+        {!value ? <label className="flex min-h-11 items-center gap-2 font-semibold">
+          <input type="checkbox" className="size-5" checked={discovery} disabled={pending}
+            onChange={event => setDiscovery(event.target.checked)} />
+          入口別の集計にも協力する（任意）
+        </label> : <strong>入口別の集計{state?.discovery && !state.stopped && discoveryEnabled ? "にも参加中" : "はオフです"}</strong>}
+        <p>新着・用途別特集・カテゴリでの利用日と、上記と同じ一覧の操作を入口の種類別に集計します。特集名、カテゴリ名、検索語は送りません。人気ランキングには含めません。期間と削除方法は全体集計と共通です。参加中に設定を変えるには全体集計を停止・削除してから再参加してください。</p>
+      </div>}
       {!enabled && <p className="mt-4 text-sm text-muted">現在、全体集計を休止しています。</p>}
       {(enabled || value) &&
         <button type="button" disabled={pending} className="mt-4 min-h-11 font-bold text-brand" onClick={toggle}>

@@ -36,7 +36,7 @@ jobs:
         env:
           SUBMISSIONS_TEST_URL: postgresql://postgres:ci-local-only@127.0.0.1:5432/pwa_test
         run: |
-          psql "$SUBMISSIONS_TEST_URL" -v ON_ERROR_STOP=1 -f db/001_intake.sql -f db/002_listings.sql -f db/003_ai_reviews.sql -f db/004_metrics.sql
+          psql "$SUBMISSIONS_TEST_URL" -v ON_ERROR_STOP=1 -f db/001_intake.sql -f db/002_listings.sql -f db/003_ai_reviews.sql -f db/004_metrics.sql -f db/005_discovery.sql
           psql "$SUBMISSIONS_TEST_URL" -v ON_ERROR_STOP=1 -c "alter role store_metrics password 'ci-local-only'; create role web_listings login password 'ci-local-only' in role pwa_listing_reader"
           npm test
       - run: npm run build
@@ -46,6 +46,7 @@ jobs:
       - run: npm run test:e2e
       - name: Test listing controls and opt-in metrics with separate web roles
         env:
+          METRICS_DISCOVERY: "1"
           METRICS_DATABASE_URL: postgresql://store_metrics:ci-local-only@127.0.0.1:5432/pwa_test
           LISTINGS_TEST_URL: postgresql://postgres:ci-local-only@127.0.0.1:5432/pwa_test
           LISTINGS_DATABASE_URL: postgresql://web_listings:ci-local-only@127.0.0.1:5432/pwa_test

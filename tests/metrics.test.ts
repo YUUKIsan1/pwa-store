@@ -31,7 +31,9 @@ test("only consent for this window and allowlisted measurements reach storage", 
     (await handleMetrics(request(body, from), () => { opened = true; throw new Error(); }, async () => status)).status;
   for (const data of [null, { ...join, start: join.start - 28 }, { ...click, term: "private" },
     { ...click, mode: "empty" }, { ...click, key: "not-a-key" }, { ...click, slug: "pending" },
-    { ...click, view: "not-a-view" }, { ...join, stats: { searches: 42 } }]) {
+    { ...click, view: "not-a-view" }, { ...join, stats: { searches: 42 } },
+    { ...click, entry: "feature/images" }, { ...click, entry: "new", term: "private" },
+    { ...click, entry: "constructor" }, { ...join, entry: "new" }]) {
     assert.equal(await send(data), 400);
   }
   assert.equal(await send(join, live, "https://elsewhere.example"), 403);
@@ -95,11 +97,31 @@ test("disposable PostgreSQL merges actions, honors deletion and closes only elig
     const views = await db`select * from metrics.views where clicked and saved`;
     assert.equal(views.length, 1);
     assert.equal((await db`select * from metrics.votes`).length, 1);
+    const current = process.env.METRICS_DISCOVERY;
+    const sample = { ...click, entry: "feature", slug: "squoosh" };
+    try {
+      process.env.METRICS_DISCOVERY = "0";
+      assert.equal((await send(sample)).status, 503);
+      process.env.METRICS_DISCOVERY = "1";
+      assert.equal((await send(sample, { ...live, paused: ["squoosh"] })).status, 400);
+      assert.equal((await send({ ...sample, slug: "renote" })).status, 400);
+      for (const item of [sample, sample, { ...sample, type: "save" }]) {
+        assert.equal((await send(item)).status, 200);
+      }
+      assert.equal((await send({ ...sample, entry: "new" })).status, 409);
+      assert.equal((await db`select * from metrics.entry_views where clicked and saved`).length, 1);
+      assert.equal((await db`select * from metrics.votes`).length, 1);
+      await db`update metrics.entry_visits set requests=100`;
+      assert.equal((await send(sample)).status, 429);
+    } finally {
+      if (current === undefined) delete process.env.METRICS_DISCOVERY;
+      else process.env.METRICS_DISCOVERY = current;
+    }
     await db`update metrics.members set requests=300`;
     assert.equal((await send(click)).status, 429);
     assert.equal((await send({ type: "delete", key }, { ...live, unavailable: true })).status, 200);
     assert.equal((await send(click)).status, 410);
-    for (const table of ["members", "views", "votes"]) {
+    for (const table of ["members", "views", "votes", "entry_visits", "entry_views"]) {
       assert.equal((await db`select * from metrics.${db(table)}`).length, 0);
     }
     await db`update metrics.budgets set used=200 where kind='day'`;
@@ -122,12 +144,24 @@ test("disposable PostgreSQL merges actions, honors deletion and closes only elig
         from metrics.members where start_day=metrics.period()-28 order by digest limit ${[12,11,10,9,12][i]}`;
     }
     await db`insert into metrics.periods values(metrics.period()-392,30,0,0,0,0,0,0,0,0)`;
+    await db`insert into metrics.entry_visits
+      select digest,'new',first_day,last_day,saved_day,1 from metrics.members`;
+    await db`insert into metrics.entry_visits
+      select digest,'feature',first_day,last_day,null,1 from metrics.members where saved_day is not null`;
+    await db`insert into metrics.entry_views
+      select member,'new',view_id,mode,clicked,saved from metrics.views`;
+    await db`insert into metrics.entry_periods values(metrics.period()-392,30,0,0,0,0,0,0,0,0,'category')`;
     await db`select metrics.close_periods()`;
     await db`select metrics.close_periods()`;
     const totals = await db`select start_day - date '1970-01-01' as day, browsers,returning_browsers,
       savers,returning_savers,searches,empty_searches,views,clicked,saved from metrics.summary`;
     assert.equal(totals.length, 1);
     assert.deepEqual(Object.values(totals[0]), [periodStart()-28,30,20,6,2,36,6,30,30,6]);
+    const entries = await db`select source,browsers,returning_browsers,savers,returning_savers,
+      searches,empty_searches,views,clicked,saved from metrics.entry_summary`;
+    assert.equal(entries.length, 1);
+    assert.deepEqual(Object.values(entries[0]), ["new",30,20,6,2,36,6,30,30,6]);
+    assert.equal((await db`select * from metrics.entry_visits`).length, 0);
     assert.equal((await db`select * from metrics.members`).length, 0);
     assert.deepEqual((await popularity([], () => db)).map(r => r.browsers), [12,11,10]);
     assert.deepEqual(await popularity([apps[0].slug], () => db), []);

@@ -14,21 +14,21 @@ const badge = "/api/badge/squoosh";
 const detail = "/apps/squoosh";
 const launch = "/open/squoosh";
 
-async function withOperator(run: (control: (action: "pause" | "restore") => Promise<void>) => Promise<void>) {
+async function withOperator(run: (control: (action: "pause" | "restore") => Promise<void>) => Promise<void>, target = app) {
   const url = new URL(process.env.LISTINGS_TEST_URL!);
   expect(url.hostname).toBe("127.0.0.1");
   expect(url.pathname).toBe("/pwa_test");
   const operator = connect(url.href);
   try {
     await operator`set role pwa_listing_operator`;
-    const [prior] = await operator`select max(version) as version from listing.decisions where slug = ${app.slug}`;
+    const [prior] = await operator`select max(version) as version from listing.decisions where slug = ${target.slug}`;
     let version = prior.version ?? 0;
     let paused = false;
     const control = async (action: "pause" | "restore") => {
       const reason = action === "pause" ? "safety" : "resolved";
-      const result = await decideListing(operator, app, version, action, reason, async () => true, async () => {
+      const result = await decideListing(operator, target, version, action, reason, async () => true, async () => {
         const [clock] = await operator`select clock_timestamp() as now`;
-        return { ...lastCheck(app), checkedAt: clock.now.toISOString() };
+        return { ...lastCheck(target), checkedAt: clock.now.toISOString() };
       });
       expect(result).toBe(action === "pause" ? "公開を停止しました。" : "掲載を復旧しました。");
       paused = action === "pause";
@@ -83,6 +83,53 @@ test("history restores filters and bookmarks but rechecks the listing before dis
     await expect(open).toHaveAttribute("href", launch);
     expect(await page.evaluate(() => performance.timeOrigin)).toBe(initial);
   });
+});
+
+test("a listing refresh keeps the scroll offset after returning to new arrivals", async ({ page }) => {
+  await page.goto("/discover/new");
+  const last = page.getByRole("link", { name: /の詳細$/ }).last();
+  await last.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => window.scrollY);
+  expect(before).toBeGreaterThan(0);
+  await last.click();
+  await page.getByRole("link", { name: "アプリ一覧に戻る" }).click();
+  await expect(last).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(before, 0);
+});
+
+test("a collection rechecks on back, hides a paused app in all entries and restores it", async ({ page }) => {
+  const paths = ["/discover/feature/images","/discover/new","/discover/category/images"];
+  await withOperator(async control => {
+    await page.goto(paths[0]);
+    await page.getByRole("searchbox").fill("写真を軽くしたい");
+    await page.getByRole("link", { name: "Squooshの詳細" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Squoosh");
+    await control("pause");
+    await page.getByRole("link", { name: "アプリ一覧に戻る" }).click();
+    await expect(page.getByText("条件に合うアプリがありません。")).toBeVisible();
+    await expect(page.getByRole("searchbox")).toHaveValue("写真を軽くしたい");
+    for (const path of paths) {
+      await page.goto(path);
+      await expect(page.getByRole("link", { name:/Squoosh/ })).toHaveCount(0);
+    }
+    await control("restore");
+    for (const path of paths) {
+      await page.goto(path);
+      await expect(page.getByRole("link", { name:/^Squooshを試す/ })).toHaveAttribute("href", launch);
+    }
+  });
+});
+
+test("empty category keeps a way out and is hidden on home", async ({ page }) => {
+  await withOperator(async control => {
+    await control("pause");
+    await page.goto("/");
+    await expect(page.locator('a[href="/discover/category/productivity"]')).toHaveCount(0);
+    await page.goto("/discover/category/productivity");
+    await expect(page.getByText("現在、この一覧で公開中のアプリはありません。")).toBeVisible();
+    await page.getByRole("link", { name:"すべてのアプリから探す" }).click();
+    await expect(page.getByRole("tab", { name:/すべて/ })).toHaveAttribute("aria-selected","true");
+  }, apps.find(item => item.slug === "renote")!);
 });
 
 test("guarded launches cover the public catalog and exclude every pending app", async ({ request }) => {

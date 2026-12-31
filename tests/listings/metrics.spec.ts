@@ -83,6 +83,52 @@ test("sharing is independent of local history and stops before a failed deletion
   }
 });
 
+test("entry metrics require separate consent and never add ranking votes", async ({ page, context }) => {
+  const posts: { entry?: string; type:string; mode?:string }[] = [];
+  page.on("request", request => {
+    if (request.url().endsWith("/api/metrics")) posts.push(request.postDataJSON());
+  });
+  const join = page.getByRole("button", { name:"同意して今回の全体集計に参加" });
+  const stop = page.getByRole("button", { name:"全体集計を停止して記録を削除" });
+  await page.goto("/policy");
+  await join.click();
+  await expect(stop).toBeEnabled();
+  await page.goto("/discover/new");
+  await page.getByRole("button", { name:"Carbonを保存" }).click();
+  await page.waitForTimeout(1000);
+  expect(posts.map(item => item.type)).toEqual(["join"]);
+  await page.goto("/policy");
+  await stop.click();
+  await expect(join).toBeEnabled();
+  await page.getByRole("checkbox",{ name:/入口別の集計/ }).check();
+  await join.click();
+  await expect(stop).toBeEnabled();
+  await context.route("**/open/squoosh", route => route.fulfill({ body:"App" }));
+  await page.goto("/discover/feature/images");
+  await page.getByRole("searchbox").fill("never-send-search");
+  await expect.poll(() => posts.some(item => item.entry==="feature" && item.mode==="empty")).toBe(true);
+  await page.goto("/discover/category/images");
+  const popup = page.waitForEvent("popup");
+  await page.getByRole("link",{name:/^Squooshを試す/}).click();
+  await (await popup).close();
+  await page.goto("/discover/new");
+  await page.getByRole("button",{ name:"JS Paintを保存" }).click();
+  const db = localTestDatabase();
+  try {
+    await expect.poll(async () => (await db`select * from metrics.entry_views where clicked or saved or mode='empty'`).length).toBe(3);
+    expect(posts).toContainEqual(expect.objectContaining({ entry:"new", type:"save" }));
+    expect(posts).toContainEqual(expect.objectContaining({ entry:"category", type:"click" }));
+    expect(JSON.stringify(posts)).not.toMatch(/never-send-search|images|discover|https?:/);
+    expect(await db`select * from metrics.votes`).toHaveLength(0);
+    await page.goto("/policy");
+    await stop.click();
+    await expect(join).toBeEnabled();
+    expect(await db`select * from metrics.entry_visits`).toHaveLength(0);
+  } finally {
+    await db.end();
+  }
+});
+
 test("only the completed period is labelled and linked as popular", async ({ page }) => {
   const db = localTestDatabase();
   try {

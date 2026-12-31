@@ -3,7 +3,8 @@ import { apps } from "../data/apps";
 import { isCode } from "./application";
 import { connect } from "./intake-db";
 import { listingStatus } from "./listing-status";
-import { periodStart, windowDays, type Message } from "./metrics";
+import { entryLabels, periodStart, windowDays, type Message } from "./metrics";
+import { eligibleForEntry } from "./discovery";
 import { CheckError } from "./network";
 import { json, readJson } from "./post-json";
 
@@ -12,6 +13,10 @@ let pool: Db | undefined;
 
 export function metricsEnabled() {
   return process.env.METRICS_PAUSED !== "1" && !!process.env.METRICS_DATABASE_URL && !!process.env.LISTINGS_DATABASE_URL;
+}
+
+export function discoveryMetricsEnabled() {
+  return metricsEnabled() && process.env.METRICS_DISCOVERY === "1";
 }
 
 function database() {
@@ -23,10 +28,15 @@ function database() {
 function valid(value: unknown): value is Message {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const data = value as Record<string, unknown>;
-  const length = Object.keys(data).length;
+  let length = Object.keys(data).length;
   if (data.type === "join") return length === 2 && data.start === periodStart();
   if (!isCode(data.key)) return false;
-  if (data.type === "delete" || data.type === "visit") return length === 2;
+  if (data.type === "delete") return length === 2;
+  if ("entry" in data) {
+    if (typeof data.entry !== "string" || !Object.hasOwn(entryLabels, data.entry)) return false;
+    length--;
+  }
+  if (data.type === "visit") return length === 2;
   if (!isCode(data.view) || typeof data.mode !== "string" || !["browse", "search", "empty"].includes(data.mode)) return false;
   if (data.type === "view") return length === 4;
   return length === 5 && data.mode !== "empty" && (data.type === "click" || data.type === "save") &&
@@ -46,12 +56,18 @@ export async function handleMetrics(request: Request, open = database, status = 
       const state = await status();
       if (!state.guarded || state.unavailable) return json({}, 503);
       if ("slug" in data && state.paused.includes(data.slug)) return json({}, 400);
+      if ("entry" in data && data.entry) {
+        if (process.env.METRICS_DISCOVERY !== "1") return json({}, 503);
+        if ("slug" in data && !eligibleForEntry(data.entry, data.slug, state.paused)) return json({}, 400);
+      }
     }
     const key = data.type === "join" ? randomUUID() : data.key;
     const digest = createHash("sha256").update(key).digest("hex");
     const app = "slug" in data ? apps.find((entry) => entry.slug === data.slug) : null;
     const db = open();
-    const [row] = await db`
+    const [row] = "entry" in data && data.entry ? await db`
+      select metrics.record_entry(${digest}, ${data.entry}, ${data.type},
+        ${"view" in data ? data.view : null}, ${"mode" in data ? data.mode : null}) as status` : await db`
       select metrics.record(${digest}, ${data.type}, ${"view" in data ? data.view : null},
         ${"mode" in data ? data.mode : null}, ${app?.slug ?? null}, ${app?.url ?? null}) as status`;
     if (row.status !== 200) return json({}, row.status);

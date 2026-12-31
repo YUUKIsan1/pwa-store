@@ -4,6 +4,7 @@ import { listingStatus } from "@/lib/listing-status";
 import { ListingNotice } from "@/components/listing-notice";
 import { ListingHistory } from "@/components/listing-history";
 import { Directory } from "@/components/directory";
+import { Discovery } from "@/components/discovery";
 import { Popularity } from "@/components/popularity";
 import { metricsEnabled, popularity } from "@/lib/store-metrics";
 
@@ -22,6 +23,7 @@ async function Storefront({ paused, guarded }: { paused: string[]; guarded: bool
   return (
     <div className="wrap">
       <Directory paused={paused} guarded={guarded} metricsEnabled={enabled}>
+        <Discovery paused={paused} />
         <Popularity entries={entries} enabled={enabled} />
       </Directory>
       <section id="about" className="my-7 grid grid-cols-[auto_1fr] items-center gap-x-3 rounded-2xl bg-mist p-4 sm:my-10 sm:grid-cols-[auto_1fr_auto] sm:gap-x-4 sm:p-6">

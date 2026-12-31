@@ -95,6 +95,7 @@ async function session(admin: Admin) {
 test("operators can compare completed periods, with zero denominators marked as unmeasured", async ({ page }) => {
   await owner`insert into metrics.periods values(metrics.period()-28,30,12,0,0,8,2,40,34,0)`;
   try {
+    await owner`insert into metrics.entry_periods values(metrics.period()-28,32,12,3,2,10,1,50,18,3,'category')`;
     await login(page, await start("operator"));
     await page.getByText("利用状況の比較（28日ごと）").click();
     const report = page.locator("details").filter({ hasText: "比較基準" });
@@ -103,7 +104,10 @@ test("operators can compare completed periods, with zero denominators marked as 
     await expect(report).toContainText("一覧の保存率　0%（0 / 40）");
     await expect(report).toContainText("再訪率　40%（12 / 30）");
     await expect(report).toContainText("保存後の再訪率　未計測");
+    await expect(report).toContainText("カテゴリ");
+    await expect(report).toContainText("一覧の保存率　6%（3 / 50）");
   } finally {
+    await owner`delete from metrics.entry_periods where start_day=metrics.period()-28`;
     await owner`delete from metrics.periods where start_day=metrics.period()-28`;
   }
 });

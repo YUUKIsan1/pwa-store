@@ -12,6 +12,7 @@ import { verifiedUsage } from "@/data/usage";
 import { AppActions } from "@/components/app-actions";
 import { AppPreview } from "@/components/app-preview";
 import { DirectoryBackLink } from "@/components/directory-history";
+import { ListingDates } from "@/components/listing-dates";
 import { checkedDate } from "@/lib/checked-date";
 import { lastCheck } from "@/lib/directory";
 import type { Key, Report } from "@/lib/score";
@@ -169,6 +170,7 @@ function PublishedApp({ app, guarded }: { app: App; guarded: boolean }) {
           <p className="mt-2 mb-5 text-sm leading-6 text-muted sm:mb-6 sm:text-base sm:leading-7">{app.description}</p>
           <AppActions slug={app.slug} name={app.name} url={guarded ? `/open/${app.slug}` : app.url} tagline={app.tagline} />
           <Usage slug={app.slug} guarded={guarded} />
+          <ListingDates slug={app.slug} />
         </div>
         <AppPreview key={app.slug} slug={app.slug} name={app.name} screen={observation?.screen} guarded={guarded}
           gettingStarted={app.gettingStarted} nextStep={nextStep[app.slug]} />

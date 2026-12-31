@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, Bookmark, ShieldCheck } from "lucide-react";
 import { checkedDate } from "@/lib/checked-date";
+import { ListingDates } from "./listing-dates";
 import { type filterApps } from "@/lib/directory";
 import { usageLabels, verifiedUsage } from "@/data/usage";
 
@@ -13,9 +14,11 @@ type CardProps = {
   onDetails?: () => void;
   onLaunch?: () => void;
   guarded?: boolean;
+  showDates?: boolean;
+  reason?: string;
 };
 
-export function AppCard({ app, variant, saved, onSave, onDetails, onLaunch, guarded }: CardProps) {
+export function AppCard({ app, variant, saved, onSave, onDetails, onLaunch, guarded, reason, showDates }: CardProps) {
   const cover = variant === "cover";
   const listing = variant === "listing";
   const site = new URL(app.url).hostname;
@@ -90,6 +93,8 @@ export function AppCard({ app, variant, saved, onSave, onDetails, onLaunch, guar
           </span>
         </a>
       </div>
+      {reason && <p className="mt-3 border-l-2 border-brand/40 pl-3 text-sm leading-6"><strong className="mr-2 text-brand">選んだ理由</strong>{reason}</p>}
+      {showDates && <ListingDates slug={app.slug} />}
       {listing && usage && (
         <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-5 text-muted">
           <span className="rounded-md bg-wash px-2 py-0.5 font-semibold text-brand">{usageLabels(app.slug)}</span>

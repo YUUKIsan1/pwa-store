@@ -20,8 +20,9 @@ function replaceResults(view: DirectoryView) {
 }
 
 // 同じタブで一覧から詳細を開いたときだけ、一覧の履歴に検索条件を追加する。
-export function rememberResults(view: DirectoryView, slug: App["slug"]) {
+export function rememberResults(view: DirectoryView, slug: App["slug"], collection = false) {
   replaceResults(view);
+  if (collection) window.history.replaceState({ ...window.history.state, collectionScroll: window.scrollY }, "");
   pendingDetail = slug;
 }
 
@@ -33,14 +34,22 @@ export function currentResults(): DirectoryView | undefined {
 // and merge them into the new entry without restoring any of the router's old state.
 export function preserveDirectoryHistory() {
   const { href } = window.location;
-  const { storeResults, storeFromResults } = window.history.state ?? {};
+  const { storeResults, storeFromResults, collectionScroll } = window.history.state ?? {};
   if (!storeResults && !storeFromResults) return;
   return () => {
     if (window.location.href !== href) return;
     const state = { ...window.history.state };
     if (storeResults) state.storeResults ??= storeResults;
+    if (collectionScroll !== undefined) state.collectionScroll ??= collectionScroll;
     if (storeFromResults) state.storeFromResults ??= storeFromResults;
     window.history.replaceState(state, "");
+    // The guarded list had no height during the first scroll restoration.
+    // Replay it once the fresh server response has made the list visible.
+    if (typeof collectionScroll === "number") {
+      requestAnimationFrame(() => {
+        if (window.location.href === href) window.scrollTo(0, collectionScroll);
+      });
+    }
   };
 }
 

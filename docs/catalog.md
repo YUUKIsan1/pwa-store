@@ -28,6 +28,14 @@
 - アイコンは各公式リポジトリのファイルとGitのオブジェクトIDが一致した。無改変で掲載し、[Carbon](../public/licenses/carbon.txt) と [JS Paint](../public/licenses/jspaint.txt) の著作権表示・許諾文を同梱してストアのポリシーからリンクする。
 - `npm run refresh` は12件中、新規2件のみ差分、再確認0件。下記の検索12例で該当なしは11例から10例になり、「ドット絵を描きたい」が解消。「コードを画像にしたい」も別途確認した。
 
+## 新着と用途別特集・カテゴリ
+
+- 新着は `/discover/new`。日本時間で初掲載日の新しい順に公開中の12件までを表示し、同日は掲載ID順にする。更新・再診断・復旧による繰り上げは行わない。
+- [掲載記録](../src/lib/discovery.ts)の `publication` は初掲載日と掲載情報の更新日の組。公開時に両方を設定し、紹介文・使い方・掲載先などを変更したら後者だけを更新する。アプリ本体のリリース日とは異なる。初期値は main の履歴を基に、[最初の3件](https://github.com/YUUKIsan1/pwa-store/pull/1)と[追加の7件](https://github.com/YUUKIsan1/pwa-store/pull/5)は2026年12月27日掲載、[使い方の追加](https://github.com/YUUKIsan1/pwa-store/pull/21)で12月29日更新。[CarbonとJS Paint](https://github.com/YUUKIsan1/pwa-store/pull/35)は12月31日掲載。
+- 特集は `/discover/feature/images`（写真の投稿）、`/discover/feature/ideas`（図解）、`/discover/feature/articles`（技術記事）。`features` にタイトル・選定方針・掲載IDごとの理由を表示順に書く。審査待ちの候補は含めない。
+- カテゴリは `/discover/category/` に続けて `productivity`、`images`、`design`、`development`、`learning`。対象は公開データのカテゴリから自動抽出。新しいカテゴリは `categoryPaths` に固定のURL用IDを追加する。名称を変えても共有済みのURLは保持する。
+- 掲載停止は全入口に反映する。対象が0件の入口はトップから隠し、既存のURLには全件へのリンクを残す。掲載状態の確認に失敗した場合は一覧を出さない。シェアするのは入口のURLだけ。詳細から戻るための検索語・絞り込み・表示位置はそのタブの履歴に記録する。
+
 ## 候補を公開する手順
 
 1. [掲載前の手順](../README.md#掲載と週次の再診断)に従って再診断し、運営が提供元・紹介内容・実機での動作・権限・通報・素材の利用条件を確認する。確認日、根拠、承認または保留の判断を候補ごとにPRへ記録する。

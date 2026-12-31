@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { countActivity, parseStats, statsKey, todayJst, type Activity } from "@/lib/catalog-stats";
 import type { DirectoryView } from "./directory-history";
-import { participationKey } from "@/lib/metrics";
+import { participationKey, type Entry } from "@/lib/metrics";
 import { share } from "./participation";
 
 function record(event: Activity) {
@@ -26,7 +26,7 @@ function record(event: Activity) {
   }
 }
 
-export function useCatalogStats(view: DirectoryView, empty: boolean, enabled: boolean) {
+export function useCatalogStats(view: DirectoryView, empty: boolean, enabled: boolean, entry?: Entry) {
   const { tab, category, rank, order, free, noLogin } = view;
   const term = view.term.trim();
   type Action = { type: "click" | "save"; slug: string };
@@ -51,9 +51,9 @@ export function useCatalogStats(view: DirectoryView, empty: boolean, enabled: bo
         if (!listing || (empty && !term)) return { type: "visit" };
         const mode = empty ? "empty" : term ? "search" : "browse";
         return { ...(event ?? { type: "view" }), mode, view: shared.id };
-      });
+      }, entry);
       // The independent local study keeps its original timing and event definitions.
-      if (event?.type === "save") return;
+      if (entry || event?.type === "save") return;
       const click = event?.type === "click";
       // 復帰時は同じ一覧でも利用日と期限を再確認する。表示数と検索数は増やさない。
       const recorded = record({
@@ -91,7 +91,7 @@ export function useCatalogStats(view: DirectoryView, empty: boolean, enabled: bo
       window.removeEventListener("storage", sync);
       document.removeEventListener("visibilitychange", schedule);
     };
-  }, [tab, term, category, rank, order, free, noLogin, empty, enabled]);
+  }, [tab, term, category, rank, order, free, noLogin, empty, enabled, entry]);
 
   return (event: Action) => action.current?.(event);
 }
