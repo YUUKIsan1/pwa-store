@@ -3,9 +3,8 @@ import { validateEndpoint } from "./db/neon/endpoint";
 
 const connection = process.env.MAINTENANCE_DATABASE_URL ?? "";
 const host = process.env.NEON_DIRECT_HOST ?? "";
-if (validateEndpoint(connection, host) !== "store_maintenance") throw new Error("Use the maintenance role");
+validateEndpoint(connection, host, "maintenance");
 const url = new URL(connection);
-if (url.hostname !== host) throw new Error("Use the direct maintenance connection");
 const pooled = new URL(url);
 pooled.hostname = host.replace(".", "-pooler.");
 
@@ -29,6 +28,6 @@ export default defineConfig({
     },
   },
   triggers: {
-    expiry: { type: "schedule", function: "maintenance", cron: "6,36 * * * *" },
+    expiry: { type: "schedule", function: "maintenance", cron: "6,36 * * * *", enabled: true },
   },
 });

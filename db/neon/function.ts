@@ -4,7 +4,7 @@ import { validateEndpoint } from "./endpoint";
 async function maintain() {
   const url = process.env.DATABASE_URL_UNPOOLED ?? "";
   const host = process.env.PGHOST_UNPOOLED ?? "";
-  if (validateEndpoint(url, host) !== "store_maintenance") throw new Error();
+  validateEndpoint(url, host, "maintenance");
   const db = postgres(url, {
     max: 1, prepare: false, fetch_types: false, ssl: "verify-full", connect_timeout: 10,
     onnotice: () => {},

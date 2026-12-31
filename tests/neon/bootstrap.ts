@@ -71,7 +71,19 @@ test("local Neon-compatible PostgreSQL initialization and least-privilege rehear
     sql("drop table public.busy");
   });
 
+  await t.test("reject non-public application data before creating any schemas or logins", () => {
+    sql("create schema business; create table business.orders (id int); insert into business.orders values (1)");
+    assert.throws(() => sql(init), /Existing application objects/);
+    assert.equal(sql("select id from business.orders"), "1");
+    assert.equal(sql("select count(*) from pg_namespace where nspname in ('intake','listing')"), "0");
+    assert.equal(sql("select count(*) from pg_roles where rolname ~ '^(store|pwa)_'"), "0");
+    sql("drop table business.orders; drop schema business");
+  });
+
   await t.test("initialize once, detect privilege drift and a disabled expiry trigger", () => {
+    // Extension-owned views in a managed database are not application data.
+    docker(["exec", "-i", "-e", "PGPASSWORD", id, "psql", "-Xq", "-U", "postgres", "-d", "neondb",
+      "-v", "ON_ERROR_STOP=1"], "create schema extensions; create extension pg_stat_statements schema extensions;");
     sql(init);
     assert.throws(() => sql(init), /Existing application objects/);
     assert.throws(() => sql("begin; grant usage on schema intake to anon;\n" + verify), /Unexpected access/);
@@ -199,5 +211,26 @@ test("local Neon-compatible PostgreSQL initialization and least-privilege rehear
     assertExpired();
     assert.equal(sql("select count(*) from intake.history"), "2");
     assert.match(sql(verify), /\|t$/);
+  });
+
+  await t.test("reopening requires a fresh scheduled success on the selected database after cutover", async () => {
+    const resume = "\\i /tmp/store-db/neon/verify-resume.psql";
+    const cutover = sql("select extract(epoch from clock_timestamp())");
+    const check = "\\set cutover_epoch " + cutover + "\n" + resume;
+    sql("update intake.maintenance set last_success=now()-interval '40 minutes'");
+    assert.match(sql(verify), /\|t$/);
+    assert.throws(() => sql(check), /No scheduled success after cutover/);
+    sql(`update intake.maintenance set last_success=to_timestamp(${cutover})`);
+    assert.throws(() => sql(check), /No scheduled success after cutover/);
+    await maintenance`select intake.run_maintenance()`;
+    assert.match(sql(check), /\|t$/);
+    assert.throws(() => sql(check, "another-project"), /Unexpected endpoint/);
+    assert.throws(() => sql(resume), /cutover_epoch/);
+    assert.throws(() => sql("begin; grant usage on schema intake to anon;\n" + check), /Unexpected access/);
+    assert.throws(() => sql("begin; delete from intake.maintenance;\n" + check), /No scheduled success after cutover/);
+    assert.throws(() => sql("begin; update intake.maintenance set last_success=now()+interval '1 minute';\n" +
+      check), /No scheduled success after cutover/);
+    assert.throws(() => sql("begin; update intake.maintenance set last_success=now()-interval '66 minutes';\n" +
+      "\\set cutover_epoch 1\n" + resume), /No scheduled success after cutover/);
   });
 });

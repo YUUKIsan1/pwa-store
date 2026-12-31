@@ -1,0 +1,19 @@
+-- Run on the selected branch after deployment. Restored rows can look recent.
+\set ON_ERROR_STOP on
+\ir check-target.psql
+\if :{?cutover_epoch}
+\else
+  do $$ begin raise exception 'Provide cutover_epoch from the target database.'; end $$;
+\endif
+
+select exists (
+  select from intake.maintenance
+  where :'cutover_epoch'::numeric > 0
+    and extract(epoch from last_success) > :'cutover_epoch'::numeric
+    and last_success > now() - interval '65 minutes' and last_success <= now()
+) as resumed \gset
+\if :resumed
+  \ir verify.sql
+\else
+  do $$ begin raise exception 'No scheduled success after cutover within the last 65 minutes.'; end $$;
+\endif

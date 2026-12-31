@@ -1,4 +1,4 @@
-import { validateEndpoint } from "../db/neon/endpoint";
+import { logins, type Purpose, validateEndpoint } from "../db/neon/endpoint";
 import type postgres from "postgres";
 import { connect } from "../src/lib/intake-db";
 
@@ -10,7 +10,6 @@ const connections = {
   maintenance: ["MAINTENANCE_DATABASE_URL", null, "intake"],
   operator: ["LISTINGS_OPERATOR_URL", "pwa_listing_operator", "listing"],
 } as const;
-type Purpose = keyof typeof connections;
 
 export async function checkLogin(db: postgres.Sql, purpose: Purpose, user: string) {
   const [, role, schema] = connections[purpose];
@@ -24,7 +23,7 @@ export async function checkLogin(db: postgres.Sql, purpose: Purpose, user: strin
         and pg_has_role(current_user, oid, 'member')) as extra,
       rolsuper or rolcreaterole or rolcreatedb or rolreplication or rolbypassrls as elevated
     from pg_roles where rolname=current_user`;
-  if (user !== (purpose === "reviewer" || purpose === "operator" ? `store_${purpose}_01` : `store_${purpose}`) ||
+  if (user !== logins[purpose] ||
       row?.login !== user || row.actor !== user || row.db_name !== "neondb" ||
       !row.member || !row.allowed || row.extra || row.elevated) throw new Error();
 }
@@ -36,7 +35,7 @@ async function main() {
   const purposes: Purpose[] = target === "web" ? ["intake", "reader"] : [target as Purpose];
   const planned = purposes.map((purpose) => {
     const url = process.env[connections[purpose][0]] ?? "";
-    return { purpose, url, user: validateEndpoint(url, ref) };
+    return { purpose, url, user: validateEndpoint(url, ref, purpose) };
   });
   for (const { purpose, url, user } of planned) {
     const db = connect(url);
