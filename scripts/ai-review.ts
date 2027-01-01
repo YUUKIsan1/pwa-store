@@ -116,11 +116,12 @@ export async function compare(
 
 export async function stats(db: postgres.Sql) {
   return db`
-    select policy->>'criteria' as criteria, policy->>'model' as model, policy->>'digest' as digest,
+    select policy->>'criteria' as criteria, policy->>'input' as input, policy->>'model' as model, policy->>'digest' as digest,
       count(*)::int as runs, count(*) filter (where r.status='ready')::int as ready,
       coalesce(sum(input_tokens + output_tokens),0)::int as tokens, round(avg(elapsed_ms))::int as avg_ms,
       sum((policy->>'externalCostUsd')::numeric)::float as external_usd,
       count(c.attempt)::int as compared,
+      count(distinct c.application_id)::int as compared_applications,
       count(*) filter (where not (manual_flags @> ai and manual_flags <@ ai))::int as different,
       count(*) filter (where not manual_flags <@ ai)::int as missed,
       count(*) filter (where not ai <@ manual_flags)::int as extra,
@@ -130,7 +131,8 @@ export async function stats(db: postgres.Sql) {
       left join intake.ai_comparisons c using (application_id, attempt)
       cross join lateral (select array(select jsonb_array_elements_text(r.findings->'flags')) as ai) f
     where a.created_at > now()-interval '30 days'
-    group by policy->>'criteria', policy->>'model', policy->>'digest'`;
+    group by policy->>'criteria', policy->>'input', policy->>'model', policy->>'digest'
+    order by max(r.started_at) desc`;
 }
 
 export const aiHelp = "ai ID 版 / ai-retry ID 版 前回番号 / ai-history ID / ai-compare ID 番号 手動指摘 手動秒 補助あり秒 / ai-stats";

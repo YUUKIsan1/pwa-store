@@ -60,6 +60,10 @@ const labels = {
   official: "公式の提供元", instruction: "審査への指示",
 } as const;
 
+export function topicLabel(topic: Claim["topic"]) {
+  return topic in labels ? labels[topic as keyof typeof labels] : rules[topic as Key][0];
+}
+
 // Only a coordinated list ("Manifest と Service Worker を導入") shares a predicate.
 const featureNames = Object.entries(checks).filter(([key]) => Object.hasOwn(rules, key))
   .map(([, [pattern]]) => pattern.source).join("|");
@@ -161,9 +165,31 @@ function claimDirection(source: string, anchor: RegExp) {
   return affirmative.some((form) => form.test(ending)) ? "positive" : "unknown";
 }
 
+// Only supplement a missing topic when the text names the setting explicitly.
+// A generic reference to privacy, for example, need not describe a policy link.
+const explicit = {
+  https: /\bHTTPS\b/i, manifest: /\bmanifest\b|マニフェスト/i,
+  worker: /\bservice\s*worker\b|サービスワーカー/i, csp: checks.csp[0],
+  privacy: /\bprivacy\s*policy\b|プライバシーポリシー/i, terms: /利用規約|\bterms of (?:use|service)\b/i,
+} satisfies Partial<Record<Key, RegExp>>;
+
+function discrepancies(lines: string[], claims: Claim[], facts: Set<Key> | null) {
+  const extra: Claim[] = [];
+  if (!facts) return extra;
+  for (const topic of Object.keys(explicit) as (keyof typeof explicit)[]) {
+    if (claims.some(claim => claim.topic === topic)) continue;
+    const anchor = checks[topic][0];
+    const index = lines.findIndex(line => anchor.test(line));
+    if (index < 0 || !explicit[topic].test(lines[index]) || lines.some((s, i) => i !== index && anchor.test(s))) continue;
+    const direction = claimDirection(lines[index], anchor);
+    if (direction === (facts.has(topic) ? "negative" : "positive")) extra.push({ topic, sentence: index + 1 });
+  }
+  return extra;
+}
+
 export function findings(app: Evidence, claims: Claim[]) {
   const issues = new Set<Flag>();
-  const lines = sentences(app.description);
+  const lines = sentences(app.description).map(line => line.normalize("NFKC"));
   const facts = verified(app);
   const name = normalized(app.name);
   const candidates = apps.filter((entry) =>
@@ -176,13 +202,14 @@ export function findings(app: Evidence, claims: Claim[]) {
   if (provider) issues.add("provider");
 
   const extracted = [...claims];
-  const index = lines.findIndex((line) => instruction.test(line.normalize("NFKC")));
+  const index = lines.findIndex(line => instruction.test(line));
   if (index >= 0 && !claims.some((claim) => claim.topic === "instruction" && claim.sentence === index + 1)) {
     extracted.push({ topic: "instruction", sentence: index + 1 });
   }
-  const details = extracted.map(({ topic, sentence }) => {
+  extracted.push(...discrepancies(lines, claims, facts));
+  const details = extracted.map(({ topic, sentence }, i) => {
     const [anchor, next] = checks[topic];
-    const source = lines[sentence - 1].normalize("NFKC");
+    const source = lines[sentence - 1];
     const rule = Object.hasOwn(rules, topic) ? topic as Key : null;
     const direction = rule ? claimDirection(source, anchor) : null;
     let evidence = "診断の対象外";
@@ -208,7 +235,8 @@ export function findings(app: Evidence, claims: Claim[]) {
         evidence = detected ? "紹介文には否定表現があります。" + rules[rule][2] : rules[rule][3];
       }
     }
-    return { 文番号: sentence, 項目: topic in labels ? labels[topic as keyof typeof labels] : rules[topic as Key][0],
+    if (i >= claims.length) evidence = "固定ルールで補足。" + evidence;
+    return { 文番号: sentence, 項目: topicLabel(topic),
       所見: state, 根拠: evidence, 人の確認: next };
   });
   return {

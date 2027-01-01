@@ -67,6 +67,8 @@ export async function reviewTrial(t: TestContext, owner: postgres.Sql, web: post
     assert.equal(await compare(reviewer, id, 2, "none", 50, 33), true);
     const [metrics] = await stats(reviewer);
     assert.equal(metrics.compared, 2);
+    assert.equal(metrics.compared_applications, 1);
+    assert.equal(metrics.input, policy.input);
     assert.equal(metrics.different, 2);
     assert.equal(metrics.missed, 1);
     assert.equal(metrics.extra, 2);
@@ -76,6 +78,24 @@ export async function reviewTrial(t: TestContext, owner: postgres.Sql, web: post
     assert.equal(metrics.tokens, 260);
     const history = await aiCommand(reviewer, ["ai-history", id]);
     assert.ok(JSON.stringify(history).includes(policy.criteria));
+  });
+
+  await t.test("separate comparisons by input policy even with the same model and criteria", async () => {
+    try {
+      await owner`update intake.ai_reviews set policy=${owner.json({ ...policy, input: "previous" })}
+        where application_id=${id} and attempt=1`;
+      const groups = await stats(reviewer);
+      assert.equal(groups.length, 2);
+      const first = groups.find(row => row.input === "previous")!;
+      const current = groups.find(row => row.input === policy.input)!;
+      assert.equal(first.compared, 1);
+      assert.equal(first.missed, 1);
+      assert.equal(current.compared, 1);
+      assert.equal(current.missed, 0);
+      assert.equal(current.manual_seconds, 50);
+    } finally {
+      await owner`update intake.ai_reviews set policy=${owner.json(policy)} where application_id=${id} and attempt=1`;
+    }
   });
 
   await t.test("daily and per-application caps prevent inference; malformed responses fall back without logging", async () => {
