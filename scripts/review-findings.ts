@@ -145,29 +145,45 @@ function isActionModifier(text: string) {
   return /(?:(?:[にでへ]|にて|において|から)[はも]?|ため|を目的として|を通じて|まず)$/u.test(text);
 }
 
-function hasFutureTiming(text: string) {
+// A date may qualify a different action ("来月から始まるイベント").
+// Only keep the feature's own assertion in that case if it explicitly reports
+// completion or an ongoing state. "登録します" alone is still ambiguous.
+const establishedState = /(?:(?:済み?|中)(?:です|でした)?|た|て(?:い?ます|おります|いる|おり|いません|いない))$/u;
+const eventModifier = /(?:[るうすくぐむつぶ]|(?:予定|計画)の)(?=[\p{Script=Han}\p{Script=Katakana}A-Za-z])/u;
+
+function describesExistingState(predicate: string, following: string[]) {
+  if (establishedState.test(predicate)) return true;
+  // "登録し、公開しました" shares the first complete ending, not a later sentence.
+  const verb = action.exec(predicate);
+  if (!verb || !connective.test(predicate.slice(verb[0].length))) return false;
+  return establishedState.test(following.find(clause => statementEnd.test(clause)) ?? "");
+}
+
+function hasFutureTiming(text: string, established: boolean) {
   for (const time of text.matchAll(futureTiming)) {
     const rest = text.slice(time.index + time[0].length).trimStart();
-    // "来月の予定" and "来月からの予定" describe calendar entries.
-    if (!/^[のも]/u.test(rest) && isActionModifier(rest)) return true;
+    // "までに" is consumed by futureTiming. A remaining "まで" is an end date.
+    if (/^(?:[のも]|まで)/u.test(rest)) continue;
+    if (established && eventModifier.test(rest)) continue;
+    if (isActionModifier(rest)) return true;
   }
   return false;
 }
 
 // Share timing across "AとB" and "Aを導入し、Bを登録します". A completed
 // clause ("導入済みです", "導入しており") ends that scope.
-function plannedFeature(clauses: string[], index: number, offset: number) {
+function plannedFeature(clauses: string[], index: number, offset: number, established: boolean) {
   let before = clauses[index].slice(0, offset).trimEnd();
   while (precedingFeature.test(before)) before = before.replace(precedingFeature, "").trimEnd();
-  if (hasFutureTiming(before)) return true;
+  if (hasFutureTiming(before, established)) return true;
   if (!isActionModifier(before)) return false;
   while (index > 0 && /[、,]$/u.test(clauses[index - 1])) {
     const prior = clauses[--index].slice(0, -1).trimEnd();
-    if (hasFutureTiming(prior)) return true;
+    if (hasFutureTiming(prior, established)) return true;
     if (isActionModifier(prior)) continue;
     if (!/(?:し|して)$/u.test(prior)) break;
     const feature = nextFeature.exec(prior);
-    if (feature ? hasFutureTiming(prior.slice(0, feature.index).trimEnd()) : timedAction.test(prior)) return true;
+    if (feature ? hasFutureTiming(prior.slice(0, feature.index).trimEnd(), established) : timedAction.test(prior)) return true;
   }
   return false;
 }
@@ -180,7 +196,7 @@ function claimDirection(source: string, anchor: RegExp) {
   if (index < 0 || clauses.slice(index + 1).some((clause) => anchor.test(clause))) return "unknown";
   const clause = clauses[index];
   const match = anchor.exec(clause);
-  if (!match || plannedFeature(clauses, index, match.index)) return "unknown";
+  if (!match) return "unknown";
   let tail = clause.slice(match.index + match[0].length).replace(/[、,]$/u, "").trim();
   if (anchor.test(tail)) return "unknown";
   while (joinedFeature.test(tail)) tail = tail.replace(joinedFeature, "").trimStart();
@@ -190,8 +206,9 @@ function claimDirection(source: string, anchor: RegExp) {
     following.push(clauses[i + 1].replace(/[、,]$/u, "").trimEnd());
   }
   const predicate = local.trimEnd().replace(/^(?:での|に|で|を|が|の)?[はも]?\s*/u, "");
-  // An instruction about what to avoid is not evidence of the app's behavior.
   if (nonAssertion(predicate, "feature")) return "unknown";
+  if (plannedFeature(clauses, index, match.index, describesExistingState(predicate, following))) return "unknown";
+  // An instruction about what to avoid is not evidence of the app's behavior.
   if (/(?:ないで|ないように?|せずに?)$/u.test(predicate) && request.test(following[0] ?? "")) return "unknown";
 
   // Read only the immediate action and its inflection. A later subject can have its own

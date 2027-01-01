@@ -172,6 +172,64 @@ test("future timing is local to the planned action and does not hide an existing
   }
 });
 
+test("event dates and publication end dates preserve completed and ongoing claims", () => {
+  const result = score(["https", "worker", "terms"]);
+  const detected = {
+    ...sample.diagnosis, score: result.score,
+    missing: result.items.filter(item => !item.passed).map(item => item.label),
+  };
+  for (const [topic, description] of [
+    ["worker", "来月から始まるイベントのためにService Workerを登録済みです。"],
+    ["worker", "来月から開催予定のイベントのためにService Workerは登録済みです。"],
+    ["worker", "来月から提供する新機能のためにService Workerを登録しました。"],
+    ["terms", "明日から始まるキャンペーンのために、利用規約を公開しました。"],
+    ["terms", "来月から開催される展示会のために公式サイトで利用規約を公開しています。"],
+    ["terms", "来月まで公式サイトで利用規約を公開しています。"],
+    ["terms", "来月までは、公式サイトでTerms of Useを掲載中です。"],
+    ["worker", "明日までの予定を確認するためにService Workerを登録しています。"],
+  ] as const) {
+    const app = { ...sample, description };
+    const claims = [{ topic, sentence: 1 }];
+    const extracted = findings(app, claims);
+    assert.equal(extracted.紹介文[0].所見, "要確認", description);
+    assert.deepEqual(extracted.flags, ["description"], description);
+    const omitted = findings(app, []);
+    assert.deepEqual(omitted.flags, ["description"], description);
+    assert.match(omitted.紹介文[0].根拠, /固定ルール/, description);
+    const verified = { ...app, diagnosis: detected };
+    assert.equal(findings(verified, claims).紹介文[0].所見, "関連する根拠あり", description);
+    assert.deepEqual(findings(verified, []).flags, [], description);
+  }
+});
+
+test("a future event does not hide linked work if its shared predicate confirms completion", () => {
+  for (const [ending, completed] of [["公開しました", true], ["公開します", false], ["公開する予定です", false]] as const) {
+    const description = "来月から始まるイベントのためにService Workerを登録し、利用規約を" + ending + "。";
+    const app = { ...sample, description };
+    const notes = findings(app, [{ topic: "worker", sentence: 1 }, { topic: "terms", sentence: 1 }]);
+    assert.deepEqual(notes.紹介文.map(note => note.所見), completed ? ["要確認", "要確認"] : ["不明", "不明"], description);
+    const omitted = findings(app, []);
+    assert.deepEqual(omitted.紹介文.flatMap(note => "項目" in note ? [note.項目] : []),
+      completed ? ["Service Worker", "利用規約"] : [], description);
+  }
+});
+
+test("a deadline or a separate future release still leaves the present status unknown", () => {
+  for (const description of [
+    "来月までに公式サイトで利用規約を公開します。",
+    "来月までには、公式サイトで利用規約を公開します。",
+    "来月から来年まで公式サイトで利用規約を公開します。",
+    "明日から始まるキャンペーンのために、来週から利用規約を掲載します。",
+    "来月から始まるイベントのために利用規約を公開する予定です。",
+  ]) {
+    const app = { ...sample, description };
+    const notes = findings(app, [{ topic: "terms", sentence: 1 }]);
+    assert.equal(notes.紹介文[0].所見, "不明", description);
+    assert.deepEqual(notes.flags, [], description);
+    assert.deepEqual(findings(app, []).flags, [], description);
+  }
+});
+
 test("English terms titles share the same predicate and supplement rules as 利用規約", () => {
   const claim = { topic: "terms", sentence: 1 } as const;
   for (const description of [
