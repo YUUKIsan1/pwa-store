@@ -75,8 +75,8 @@ const nextFeature = new RegExp(featureNames, "iu");
 const conjunction = "(?:と|や|・|/|&|および|及び)";
 const joinedFeature = new RegExp("^" + conjunction + "\\s*(?:" + featureNames + ")", "iu");
 const precedingFeature = new RegExp("(?:" + featureNames + ")\\s*" + conjunction + "$", "iu");
-const futureDate = /(?:今後|これから|将来的?|明日|来[週月年]|次回|次[回期]?の?(?:更新|アップデート|バージョン|リリース|版))(?:時|以降)?/u;
-const futureTiming = new RegExp(futureDate.source + "(?:から|までに|で|に)?は?(?:\\s*新たに)?$", "u");
+const futureDate = /(?:今後|これから|将来的?|明日|来[週月年]|次[回期]?の?(?:更新|アップデート|バージョン|リリース|版)|次回)(?:時|以降)?/u;
+const futureTiming = new RegExp(futureDate.source + "(?:から|までに|で|に)?は?", "gu");
 // Require a time particle before an unrelated object ("来月から通知を追加し" vs "来月の予定を表示し").
 const timedAction = new RegExp(futureDate.source + "(?:から|までに|で|に|は)(?!の)", "u");
 const action = /^(?:通信に[はも]?対応|対応|導入|実装|設定|使用|利用|採用|通信|暗号化|公開|登録|配信|提供|有効|設置|記載|掲載|使[いうえっわ]|あり|備え|含[むみま]|可能|設け)/u;
@@ -137,18 +137,37 @@ function continuedDirection(ending: string, following: string[]) {
   return "unknown";
 }
 
+// Locations and purposes can separate a date from its action, with or without
+// a comma. A switch back to the present ends the future scope.
+function isActionModifier(text: string) {
+  if (!text) return true;
+  if (/(?:現在|現時点|すでに|既に|今のところ)/u.test(text)) return false;
+  return /(?:(?:[にでへ]|にて|において|から)[はも]?|ため|を目的として|を通じて|まず)$/u.test(text);
+}
+
+function hasFutureTiming(text: string) {
+  for (const time of text.matchAll(futureTiming)) {
+    const rest = text.slice(time.index + time[0].length).trimStart();
+    // "来月の予定" and "来月からの予定" describe calendar entries.
+    if (!/^[のも]/u.test(rest) && isActionModifier(rest)) return true;
+  }
+  return false;
+}
+
 // Share timing across "AとB" and "Aを導入し、Bを登録します". A completed
 // clause ("導入済みです", "導入しており") ends that scope.
 function plannedFeature(clauses: string[], index: number, offset: number) {
   let before = clauses[index].slice(0, offset).trimEnd();
   while (precedingFeature.test(before)) before = before.replace(precedingFeature, "").trimEnd();
-  if (before && before !== "新たに") return futureTiming.test(before);
+  if (hasFutureTiming(before)) return true;
+  if (!isActionModifier(before)) return false;
   while (index > 0 && /[、,]$/u.test(clauses[index - 1])) {
     const prior = clauses[--index].slice(0, -1).trimEnd();
-    if (futureTiming.test(prior)) return true;
+    if (hasFutureTiming(prior)) return true;
+    if (isActionModifier(prior)) continue;
     if (!/(?:し|して)$/u.test(prior)) break;
     const feature = nextFeature.exec(prior);
-    if (feature ? futureTiming.test(prior.slice(0, feature.index).trimEnd()) : timedAction.test(prior)) return true;
+    if (feature ? hasFutureTiming(prior.slice(0, feature.index).trimEnd()) : timedAction.test(prior)) return true;
   }
   return false;
 }

@@ -130,10 +130,37 @@ test("a future release or date before a feature is not a claim about the current
   }
 });
 
+test("a location or purpose between a future date and a feature stays in the same plan", () => {
+  for (const [topic, description] of [
+    ["terms", "来月から公式サイトに利用規約を掲載します。"],
+    ["terms", "来月から、公式サイトにて利用規約を掲載します。"],
+    ["terms", "来月から、アプリ内でTerms of Useを公開します。"],
+    ["worker", "次回のアップデートで、オフライン対応のためにService Workerを導入します。"],
+    ["worker", "次回のアップデートでオフライン対応のためにService Workerを導入します。"],
+    ["worker", "次回の更新で、オフライン対応のために、Service Workerを登録します。"],
+    ["worker", "今後は動作の安定性を高めるため、Service Workerを導入します。"],
+    ["worker", "次回の更新では、まずマニフェストとService Workerを導入します。"],
+    ["privacy", "来月から公式サイトに利用規約を掲載し、同じページでプライバシーポリシーも公開します。"],
+  ] as const) {
+    for (const diagnosis of [sample.diagnosis, withWorkerAndManifest]) {
+      const app = { ...sample, diagnosis, description };
+      const extracted = findings(app, [{ topic, sentence: 1 }]);
+      assert.equal(extracted.紹介文[0].所見, "不明", description);
+      assert.deepEqual(extracted.flags, [], description);
+      assert.deepEqual(findings(app, []).flags, [], description);
+    }
+  }
+});
+
 test("future timing is local to the planned action and does not hide an existing feature", () => {
   for (const description of [
     "来月の予定を表示するためにService Workerを登録しています。",
     "来月の予定を表示し、Service Workerを登録します。",
+    "来月からの予定を表示するためにService Workerを登録しています。",
+    "次回の更新で通知を追加しますが、オフライン対応のためにService Workerは登録済みです。",
+    "次回の更新に備えて、すでにService Workerを導入しています。",
+    "次回の更新で通知を追加し、現在は別の目的でService Workerを利用しています。",
+    "今回の更新でオフライン対応のためにService Workerを登録しました。",
     "次回の更新で通知を追加しますが、Service Workerは登録済みです。",
     "次回の更新ではマニフェストを導入しますが、Service Workerは登録済みです。",
     "Service Workerは登録済みです。来月から利用規約を掲載します。",
