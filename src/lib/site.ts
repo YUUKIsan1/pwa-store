@@ -14,6 +14,12 @@ export const siteOrigin = resolveOrigin(process.env.STORE_ORIGIN);
 export const preview = !!process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production";
 export const noIndex = { index: false, follow: false };
 
+// Public Search Console proof for this one URL prefix. Never inherit it on other hosts.
+export function searchVerification(environment: string | undefined, host: string | null) {
+  if (environment !== "production" || host !== new URL(legacyOrigin).host) return;
+  return { google: "FNqp6BxOznByAMQICpyqhmQK9rwq98kCeQQ_GPeuwbg" };
+}
+
 export function publicMetadata(path: string, title: string, description: string, shareTitle?: string): Metadata {
   const url = siteOrigin + path;
   const image = path.startsWith("/apps/") ? url + "/og" : siteOrigin + "/og";
