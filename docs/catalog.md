@@ -1,5 +1,9 @@
 # カタログ拡充の確認記録
 
+## #33 掲載対象20件、審査待ち3件
+
+[8件の承認根拠、検索課題の比較、50件・100件に進む判断](catalog-expansion.md)を参照。以下の過去の判断は各調査日時点の記録。
+
 ## #27 公開対象12件、審査待ち8件
 
 2026年12月31日（日本時間）。[#26 の掲載停止・復旧](https://github.com/YUUKIsan1/pwa-store/pull/34)の本番反映後、候補を5件ずつ2回に分けて再診断した。運営が承認した Carbon と JS Paint の2件を1組で追加する。マージ前の本番は10件。残る8件は [審査用のデータ](../catalog/pending) に留める。
@@ -33,13 +37,13 @@
 - 新着は `/discover/new`。日本時間で初掲載日の新しい順に公開中の12件までを表示し、同日は掲載ID順にする。更新・再診断・復旧による繰り上げは行わない。
 - [掲載記録](../src/lib/discovery.ts)の `publication` は初掲載日と掲載情報の更新日の組。公開時に両方を設定し、紹介文・使い方・掲載先などを変更したら後者だけを更新する。アプリ本体のリリース日とは異なる。初期値は main の履歴を基に、[最初の3件](https://github.com/YUUKIsan1/pwa-store/pull/1)と[追加の7件](https://github.com/YUUKIsan1/pwa-store/pull/5)は2026年12月27日掲載、[使い方の追加](https://github.com/YUUKIsan1/pwa-store/pull/21)で12月29日更新。[CarbonとJS Paint](https://github.com/YUUKIsan1/pwa-store/pull/35)は12月31日掲載。
 - 特集は `/discover/feature/images`（写真の投稿）、`/discover/feature/ideas`（図解）、`/discover/feature/articles`（技術記事）。`features` にタイトル・選定方針・掲載IDごとの理由を表示順に書く。審査待ちの候補は含めない。
-- カテゴリは `/discover/category/` に続けて `productivity`、`images`、`design`、`development`、`learning`。対象は公開データのカテゴリから自動抽出。新しいカテゴリは `categoryPaths` に固定のURL用IDを追加する。名称を変えても共有済みのURLは保持する。
+- カテゴリは `/discover/category/` に続けて `productivity`、`images`、`design`、`development`、`learning`、`maps`。対象は公開データのカテゴリから自動抽出。新しいカテゴリは `categoryPaths` に固定のURL用IDを追加する。名称を変えても共有済みのURLは保持する。
 - 掲載停止は全入口に反映する。対象が0件の入口はトップから隠し、既存のURLには全件へのリンクを残す。掲載状態の確認に失敗した場合は一覧を出さない。シェアするのは入口のURLだけ。詳細から戻るための検索語・絞り込み・表示位置はそのタブの履歴に記録する。
 
 ## 候補を公開する手順
 
 1. [掲載前の手順](../README.md#掲載と週次の再診断)に従って再診断し、運営が提供元・紹介内容・実機での動作・権限・通報・素材の利用条件を確認する。確認日、根拠、承認または保留の判断を候補ごとにPRへ記録する。
-2. 承認された候補について、下記の公開用データに紹介文、利用条件、操作記録、開始手順を移し、アイコンを `public/apps/<slug>.png` に移す。同じ候補の審査用データを取り除く。保留中の候補は `catalog/pending` に残す。
+2. 承認された候補について、下記の公開用データに紹介文、利用条件、操作記録、開始手順を移す。掲載許諾を確認したアイコンか、ストアが作成した用途アイコンを `public/apps/<slug>.png` に置き、出典を記録する。同じ候補の審査用データを取り除く。保留中の候補は `catalog/pending` に残す。
 3. `npm run refresh` で公開用の診断記録を作成し、診断先と結果を確認する。`npm test` とビルド後の `npm run test:e2e` で公開範囲を検証する。ローカルのテスト用DBを使い `npm run test:listings` で掲載停止中と審査待ちの起動制限も確認する。
 
 次の記録はすべて同じ slug で照合できる。

@@ -108,7 +108,8 @@ test("disposable PostgreSQL merges actions, honors deletion and closes only elig
       for (const item of [sample, sample, { ...sample, type: "save" }]) {
         assert.equal((await send(item)).status, 200);
       }
-      assert.equal((await send({ ...sample, entry: "new" })).status, 409);
+      // 特集とカテゴリの両方に掲載される。新着12件から外れても同じ表示IDの競合を検証する。
+      assert.equal((await send({ ...sample, entry: "category" })).status, 409);
       assert.equal((await db`select * from metrics.entry_views where clicked and saved`).length, 1);
       assert.equal((await db`select * from metrics.votes`).length, 1);
       await db`update metrics.entry_visits set requests=100`;

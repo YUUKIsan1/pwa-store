@@ -32,9 +32,17 @@ async function inbox(db: postgres.Sql, { term = "", status = "open" }: Input) {
       and (${status} = 'all' or (${status} = 'open' and status in ('checking','received','held')) or status = ${status})
       and strpos(lower(concat_ws(' ', name, url, category, id)), lower(${term.trim()})) > 0
     order by created_at, id`;
+  // 受付日を基準にし、自動保留や審査途中のイベントを所要時間に混ぜない。
+  const [review] = await db`
+    select count(*)::int as total,
+      round((percentile_cont(0.5) within group (order by extract(epoch from h.at - a.created_at)))::numeric / 60, 1) as minutes
+    from intake.applications a join intake.history h on h.application_id = a.id and h.version = a.version
+    where a.created_at > now() - interval '30 days' and a.status in ('approved', 'returned')`;
   return <>
     <span className="eyebrow">審査担当</span>
     <h1>掲載申請 <em>{entries.length}件</em></h1>
+    <p>直近30日に受け付けた全申請のうち承認・差し戻し {review.total}件　
+      受付から判断までの中央値 {review.total ? review.minutes + "分" : "未計測"}（待ち時間を含む）</p>
     <form className="toolbar" method="post" autoComplete="off">
       <input type="search" aria-label="申請を検索" placeholder="アプリ名・URL・カテゴリ・管理ID" name="term" maxLength={256} defaultValue={term} />
       <select aria-label="申請状態" name="status" defaultValue={status}>

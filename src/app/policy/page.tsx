@@ -146,6 +146,10 @@ export default async function PolicyPage() {
       <section className="mt-8">
         <h2 className="font-bold">掲載アイコンのライセンス</h2>
         <p className="mt-2 text-sm leading-7 text-muted">
+          Mini QR、LiveCodes、Web Platform Status、Pomofocus、StackEdit、regex101、OpenStreetMap、Lichess には
+          PWA Store が用途を表すために作成したアイコンを使用しています。
+        </p>
+        <p className="mt-2 text-sm leading-7 text-muted">
           <a className="text-brand underline" href="/licenses/carbon.txt">Carbon の著作権表示とMITライセンス</a>
           <br />
           <a className="text-brand underline" href="/licenses/jspaint.txt">JS Paint の著作権表示とMITライセンス</a>

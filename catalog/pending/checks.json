@@ -31,7 +31,7 @@
     },
     "inputOrigin": "https://www.bentopdf.com",
     "finalOrigin": "https://www.bentopdf.com",
-    "checkedAt": "2026-12-31T11:15:43.057Z"
+    "checkedAt": "2026-12-31T23:54:19.221Z"
   },
   "pdf24": {
     "version": 2,
@@ -65,67 +65,6 @@
     "finalOrigin": "https://tools.pdf24.org",
     "checkedAt": "2026-12-31T11:15:44.176Z"
   },
-  "pomofocus": {
-    "version": 2,
-    "passed": [
-      "https",
-      "nosniff",
-      "referrer",
-      "privacy",
-      "terms",
-      "redirect",
-      "manifest",
-      "name",
-      "icons",
-      "display",
-      "start",
-      "worker"
-    ],
-    "observations": {
-      "scripts": {
-        "count": 3,
-        "trackers": [
-          "googletagmanager.com",
-          "googlesyndication.com"
-        ]
-      },
-      "icons": {
-        "checked": 2,
-        "failures": []
-      }
-    },
-    "inputOrigin": "https://pomofocus.io",
-    "finalOrigin": "https://pomofocus.io",
-    "checkedAt": "2026-12-31T11:15:44.288Z"
-  },
-  "stackedit": {
-    "version": 2,
-    "passed": [
-      "https",
-      "hsts",
-      "scripts",
-      "redirect",
-      "manifest",
-      "name",
-      "icons",
-      "display",
-      "start",
-      "worker"
-    ],
-    "observations": {
-      "scripts": {
-        "count": 0,
-        "trackers": []
-      },
-      "icons": {
-        "checked": 2,
-        "failures": []
-      }
-    },
-    "inputOrigin": "https://stackedit.io",
-    "finalOrigin": "https://stackedit.io",
-    "checkedAt": "2026-12-31T11:15:44.992Z"
-  },
   "desmos": {
     "version": 2,
     "passed": [
@@ -148,100 +87,5 @@
     "inputOrigin": "https://www.desmos.com",
     "finalOrigin": "https://www.desmos.com",
     "checkedAt": "2026-12-31T11:15:45.986Z"
-  },
-  "regex101": {
-    "version": 2,
-    "passed": [
-      "https",
-      "csp",
-      "nosniff",
-      "referrer",
-      "frame",
-      "scripts",
-      "redirect",
-      "manifest",
-      "name",
-      "icons",
-      "display",
-      "start",
-      "worker"
-    ],
-    "observations": {
-      "scripts": {
-        "count": 1,
-        "trackers": []
-      },
-      "icons": {
-        "checked": 2,
-        "failures": []
-      }
-    },
-    "inputOrigin": "https://regex101.com",
-    "finalOrigin": "https://regex101.com",
-    "checkedAt": "2026-12-31T11:15:48.837Z"
-  },
-  "osm": {
-    "version": 2,
-    "passed": [
-      "https",
-      "hsts",
-      "csp",
-      "nosniff",
-      "referrer",
-      "frame",
-      "scripts",
-      "terms",
-      "redirect",
-      "manifest",
-      "name",
-      "icons",
-      "display",
-      "start",
-      "securityTxt"
-    ],
-    "observations": {
-      "scripts": {
-        "count": 0,
-        "trackers": []
-      },
-      "icons": {
-        "checked": 2,
-        "failures": []
-      }
-    },
-    "inputOrigin": "https://www.openstreetmap.org",
-    "finalOrigin": "https://www.openstreetmap.org",
-    "checkedAt": "2026-12-31T11:15:47.682Z"
-  },
-  "lichess": {
-    "version": 2,
-    "passed": [
-      "https",
-      "hsts",
-      "frame",
-      "scripts",
-      "privacy",
-      "terms",
-      "redirect",
-      "manifest",
-      "name",
-      "icons",
-      "display",
-      "start",
-      "securityTxt"
-    ],
-    "observations": {
-      "scripts": {
-        "count": 0,
-        "trackers": []
-      },
-      "icons": {
-        "checked": 2,
-        "failures": []
-      }
-    },
-    "inputOrigin": "https://lichess.org",
-    "finalOrigin": "https://lichess.org",
-    "checkedAt": "2026-12-31T11:15:46.569Z"
   }
 }

@@ -7,6 +7,7 @@ import { connect } from "../../src/lib/intake-db";
 import { readPaused } from "../../src/lib/listing-status";
 import { ownershipProof, urlKey } from "../../src/lib/application";
 import { score } from "../../src/lib/score";
+import { apps } from "../../src/data/apps";
 import type { Diagnose } from "../../src/lib/review";
 
 type Admin = Awaited<ReturnType<typeof startAdmin>>;
@@ -109,6 +110,43 @@ test("operators can compare completed periods, with zero denominators marked as 
   } finally {
     await owner`delete from metrics.entry_periods where start_day=metrics.period()-28`;
     await owner`delete from metrics.periods where start_day=metrics.period()-28`;
+  }
+});
+
+test("catalog counts deduplicate reports and failures and ignore a previous destination", async ({ page }) => {
+  const [first, second, third] = ["carbon","jspaint","drawio"].map(slug => apps.find(app => app.slug === slug)!);
+  try {
+    await owner`insert into listing.health (slug, url, failure_runs, observed_at, problem, reports) values
+      (${first.slug}, ${first.url}, '{a}', now(), '到達不能', 2),
+      (${second.slug}, ${second.url}, '{b}', now(), '取得拒否', null),
+      (${third.slug}, 'https://old.example/', '{c}', now(), '診断先の不一致', 1)`;
+    await login(page, await start("operator"));
+    const summary = page.getByRole("region", { name: "掲載と監視の集計" });
+    await expect(summary).toContainText("要確認 2件（うち優先 1件）");
+    await expect(summary).toContainText("診断失敗 2件");
+    const [count] = await owner`select count(*)::int as n from listing.health where slug = 'squoosh' and reports is not null`;
+    await expect(summary).toContainText(`監視情報不足 ${apps.length - 1 - count.n}件`);
+  } finally {
+    await owner`delete from listing.health where slug in ('carbon','jspaint','drawio')`;
+  }
+});
+
+test("review time includes waiting but excludes unfinished applications and expired records", async ({ page }) => {
+  const previous = await owner`select extract(epoch from h.at - a.created_at) / 60 as minutes
+    from intake.applications a join intake.history h on a.id=h.application_id and a.version=h.version
+    where a.created_at > now() - interval '30 days' and a.status in ('returned', 'approved')`;
+  const items = await Promise.all([seed(), seed(), seed(), seed()]);
+  try {
+    for (const [index, minutes] of [10, 20, 50000].entries()) {
+      await owner`update intake.applications set created_at=now() - ${minutes} * interval '1 minute',
+        status='returned', version=2 where id=${items[index].id}`;
+    }
+    await login(page, await start("reviewer"));
+    const samples = [...previous.map(item => Number(item.minutes)), 10, 20].sort((a,b) => a-b);
+    const median = (samples[Math.floor((samples.length-1)/2)] + samples[Math.floor(samples.length/2)]) / 2;
+    await expect(page.getByText(`承認・差し戻し ${samples.length}件`)).toContainText(`中央値 ${median.toFixed(1)}分`);
+  } finally {
+    await owner`delete from intake.applications where id in ${owner(items.map(item => item.id))}`;
   }
 });
 

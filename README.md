@@ -107,7 +107,7 @@ npm start
 
 ## 掲載数を増やすとき
 
-運営の判断を待つ候補は [catalog/pending](catalog/pending) に置き、掲載先とアイコンのURLを[出典一覧](docs/catalog-sources.json)に記録します。[掲載と計測の記録](docs/catalog.md) に候補を公開する手順、100件を想定した負荷試験と利用テストの手順をまとめています。承認済みの掲載データから診断サンプルを4件選び、一覧は12件ずつ表示します。検索は掲載全件が対象です。週次診断は5件ずつ実行します。ローカルの負荷比較は `npm run benchmark:catalog` で再現できます。
+運営の判断を待つ候補は [catalog/pending](catalog/pending) に置き、掲載先とアイコンの出典を[出典一覧](docs/catalog-sources.json)に記録します。[掲載手順](docs/catalog.md)と[20件・50件・100件での判断基準](docs/catalog-expansion.md)を参照してください。承認済みの掲載データから診断サンプルを4件選び、一覧は12件ずつ表示します。検索は掲載全件が対象です。週次診断は5件ずつ実行します。`npm run benchmark:catalog` で固定の検索課題と、通信障害・再試行を含む負荷比較をローカルで再現できます。
 
 ## 利用状況と人気ランキング
 

@@ -53,11 +53,11 @@
   },
   "pomofocus": {
     "url": "https://pomofocus.io/",
-    "icon": "https://pomofocus.io/images/icons/192.png"
+    "icon": "/apps/pomofocus.png"
   },
   "stackedit": {
     "url": "https://stackedit.io/app",
-    "icon": "https://stackedit.io/icon_192x192.eec0feaecc5bef1a499b3de11bde6b27.png"
+    "icon": "/apps/stackedit.png"
   },
   "desmos": {
     "url": "https://www.desmos.com/scientific",
@@ -69,14 +69,26 @@
   },
   "regex101": {
     "url": "https://regex101.com/",
-    "icon": "https://regex101.com/static/assets/icons/manifest-icon-192.maskable.png"
+    "icon": "/apps/regex101.png"
   },
   "osm": {
     "url": "https://www.openstreetmap.org/",
-    "icon": "https://www.openstreetmap.org/assets/android-chrome-192x192-f970b9be3965dfda6ea9481b305c39b2ec794e296f802235e30d4671f0f896e1.png"
+    "icon": "/apps/osm.png"
   },
   "lichess": {
     "url": "https://lichess.org/",
-    "icon": "https://lichess.org/assets/logo/lichess-favicon-192.png"
+    "icon": "/apps/lichess.png"
+  },
+  "mini-qr": {
+    "url": "https://mini-qr-code-generator.vercel.app/",
+    "icon": "/apps/mini-qr.png"
+  },
+  "livecodes": {
+    "url": "https://livecodes.io/",
+    "icon": "/apps/livecodes.png"
+  },
+  "webstatus": {
+    "url": "https://webstatus.dev/",
+    "icon": "/apps/webstatus.png"
   }
 }

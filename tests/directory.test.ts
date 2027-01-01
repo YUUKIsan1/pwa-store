@@ -22,7 +22,8 @@ test("each listed app has a unique HTTPS URL, icon and matching current diagnost
     const url = new URL(app.url);
     const source = sources[app.slug];
     assert.equal(source.url, app.url);
-    assert.equal(new URL(source.icon).origin, url.origin);
+    if (source.icon.startsWith("/")) assert.equal(source.icon, "/apps/" + app.slug + ".png");
+    else assert.equal(new URL(source.icon).origin, url.origin);
     assert.equal(url.protocol, "https:");
     assert.equal(url.username + url.password + url.search + url.hash, "");
     assert.match(app.slug, /^[a-z0-9-]+$/);
@@ -154,6 +155,7 @@ test("candidate searches use a separate index and preserve the public directory"
     "ＰＤＦを結合したい": "bentopdf", "画像をPDFにしたい": "pdf24", "ドット絵を描きたい": "jspaint",
     "集中タイマー": "pomofocus", "Markdownを書きたい": "stackedit", "関数電卓": "desmos",
     "コードを画像にしたい": "carbon", "正規表現": "regex101", "地図を見たい": "osm", "チェスを学びたい": "lichess",
+    "ブラウザ対応を調べたい": "webstatus", "コードを書きたい": "livecodes", "ＱＲコード": "mini-qr",
   };
   for (const [term, slug] of Object.entries(tasks)) {
     const app = search({ term, noLogin: true, free: true }).find((app) => app.slug === slug);

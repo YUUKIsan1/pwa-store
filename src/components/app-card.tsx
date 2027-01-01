@@ -25,7 +25,7 @@ export function AppCard({ app, variant, saved, onSave, onDetails, onLaunch, guar
   const usage = verifiedUsage[app.slug];
   return (
     <article
-      className={`group relative min-w-0 ${cover ? "overflow-hidden rounded-[20px] bg-mist" : ""} ${listing ? "rounded-2xl border border-line px-3 py-3 transition hover:border-brand/50 sm:px-4" : ""}`}
+      className={`group relative min-w-0 ${cover ? "overflow-hidden rounded-[20px] bg-mist" : ""} ${listing ? "@container rounded-2xl border border-line px-3 py-3 transition hover:border-brand/50 sm:px-4" : ""}`}
     >
       {cover && (
         <div className="relative isolate flex aspect-[360/142] min-h-32 flex-col justify-center overflow-hidden bg-[#112967] px-[5.5%] py-4 text-white">
@@ -43,7 +43,7 @@ export function AppCard({ app, variant, saved, onSave, onDetails, onLaunch, guar
           </p>
         </div>
       )}
-      <div className={`flex items-center gap-1 sm:gap-2 ${cover ? "px-3 py-3 sm:px-5 sm:py-4" : listing ? "" : "py-3 sm:py-4"}`}>
+      <div className={`flex items-center gap-1 sm:gap-2 ${cover ? "px-3 py-3 sm:px-5 sm:py-4" : listing ? "@max-[365px]:grid @max-[365px]:grid-cols-[auto_1fr_auto] @max-[365px]:gap-y-0" : "py-3 sm:py-4"}`}>
         <Image
           src={`/apps/${app.slug}.png`}
           width={56}
@@ -52,7 +52,7 @@ export function AppCard({ app, variant, saved, onSave, onDetails, onLaunch, guar
           unoptimized
           className="mr-1.5 size-11 rounded-xl ring-1 ring-black/5 max-[360px]:mr-0 max-[360px]:size-9 sm:mr-2 sm:size-14 sm:rounded-2xl"
         />
-        <div className="min-w-0 flex-1">
+        <div className={`min-w-0 flex-1 ${listing ? "@max-[365px]:contents" : ""}`}>
           <h3 className="text-base leading-snug font-bold tracking-tight max-[360px]:text-sm sm:text-lg">
             <Link
               id={`detail-${app.slug}`}
@@ -65,7 +65,7 @@ export function AppCard({ app, variant, saved, onSave, onDetails, onLaunch, guar
               {app.name}
             </Link>
           </h3>
-          <p className="mt-0.5 text-xs leading-5 text-balance text-muted sm:text-sm">{app.tagline}</p>
+          <p className={`mt-0.5 text-xs leading-5 text-balance text-muted sm:text-sm ${listing ? "@max-[365px]:row-start-2 @max-[365px]:col-span-2" : ""}`}>{app.tagline}</p>
           {!listing && <p className="mt-0.5 text-xs text-balance wrap-anywhere text-muted">{site}</p>}
         </div>
         <button
@@ -74,7 +74,7 @@ export function AppCard({ app, variant, saved, onSave, onDetails, onLaunch, guar
           aria-pressed={saved}
           aria-label={`${app.name}${saved ? "の保存を解除" : "を保存"}`}
           onClick={(event) => onSave(event.detail === 0)}
-          className="relative grid size-11 shrink-0 place-items-center rounded-full text-muted transition hover:bg-brand/10 hover:text-brand aria-pressed:text-brand"
+          className="relative grid size-11 shrink-0 place-items-center justify-self-end rounded-full text-muted transition hover:bg-brand/10 hover:text-brand aria-pressed:text-brand"
         >
           <Bookmark size={19} aria-hidden fill={saved ? "currentColor" : "none"} />
         </button>

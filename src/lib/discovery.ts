@@ -16,6 +16,14 @@ export const publication = {
   tldraw: ["2026-12-27", "2026-12-29"],
   carbon: ["2026-12-31", "2026-12-31"],
   jspaint: ["2026-12-31", "2026-12-31"],
+  "mini-qr": ["2027-01-01", "2027-01-01"],
+  livecodes: ["2027-01-01", "2027-01-01"],
+  webstatus: ["2027-01-01", "2027-01-01"],
+  pomofocus: ["2027-01-01", "2027-01-01"],
+  stackedit: ["2027-01-01", "2027-01-01"],
+  regex101: ["2027-01-01", "2027-01-01"],
+  osm: ["2027-01-01", "2027-01-01"],
+  lichess: ["2027-01-01", "2027-01-01"],
 } satisfies Record<App["slug"], [string, string]>;
 
 export const categoryPaths = {
@@ -24,6 +32,7 @@ export const categoryPaths = {
   "デザイン": "design",
   "開発": "development",
   "学習・練習": "learning",
+  "地図・移動": "maps",
 } satisfies Record<App["category"], string>;
 
 type Reasons = Partial<Record<App["slug"], string>>;
