@@ -17,7 +17,7 @@ test("home links to every collection, with stable shared URLs and usable cards",
     await expect(page).toHaveURL(url);
     const cards = page.getByRole("article");
     if (path === "new") {
-      await expect(cards.first()).toContainText("掲載日 2026/12/31");
+      await expect(cards.first()).toContainText("掲載日 2027/01/01");
       await expect(cards.last()).toContainText("掲載情報の更新日 2026/12/29");
     } else if (path === "feature/images") {
       await expect(page.getByText("選んだ理由")).toHaveCount(3);
@@ -27,17 +27,17 @@ test("home links to every collection, with stable shared URLs and usable cards",
     await page.getByRole("button",{ name:"URLをコピー" }).click();
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(url);
     await page.getByRole("button", { name: "検索条件をクリア" }).click();
-    await page.getByRole("button", { name: "Squooshを保存" }).click();
+    await page.getByRole("button", { name: "JS Paintを保存" }).click();
     const popup = page.waitForEvent("popup");
-    await page.getByRole("link", { name: /^Squooshを試す/ }).click();
+    await page.getByRole("link", { name: /^JS Paintを試す/ }).click();
     const app = await popup;
-    await expect(app).toHaveURL("https://squoosh.app/");
+    await expect(app).toHaveURL("https://jspaint.app/");
     await app.close();
-    await page.getByRole("link", { name: "Squooshの詳細" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Squoosh");
+    await page.getByRole("link", { name: "JS Paintの詳細" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("JS Paint");
     await page.getByRole("link", { name: "アプリ一覧に戻る" }).click();
     await expect(page).toHaveURL(url);
-    await page.getByRole("button", { name: "Squooshの保存を解除" }).click();
+    await page.getByRole("button", { name: "JS Paintの保存を解除" }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.getByRole("link", { name:"トップに戻る" }).click();
   }
@@ -56,11 +56,11 @@ test("back restores collection position, search and filters without adding priva
   await page.goBack();
   await expect(page.getByLabel("並び替え")).toHaveValue("score");
   await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(previous,0);
-  await page.getByRole("searchbox").fill("写真を軽くしたい");
-  await page.getByRole("link", { name:"Squooshの詳細" }).click();
+  await page.getByRole("searchbox").fill("ドット絵を描きたい");
+  await page.getByRole("link", { name:"JS Paintの詳細" }).click();
   await page.getByRole("link", { name:"アプリ一覧に戻る" }).click();
   await expect(page).toHaveURL(/\/discover\/new$/);
-  await expect(page.getByRole("searchbox")).toHaveValue("写真を軽くしたい");
+  await expect(page.getByRole("searchbox")).toHaveValue("ドット絵を描きたい");
   await expect(page.getByRole("article")).toHaveCount(1);
 });
 

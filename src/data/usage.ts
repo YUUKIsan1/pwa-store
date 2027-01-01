@@ -86,6 +86,62 @@ export const verifiedUsage: Partial<Record<App["slug"], VerifiedUsage>> = {
     noLogin: true,
     free: true,
   },
+  "mini-qr": {
+    scope: "QRコードのプレビュー",
+    source: "https://mini-qr-code-generator.vercel.app/",
+    checkedOn: "2027-01-01",
+    noLogin: true,
+    free: true,
+  },
+  livecodes: {
+    scope: "HTMLの編集とプレビュー",
+    source: "https://livecodes.io/",
+    checkedOn: "2027-01-01",
+    noLogin: true,
+    free: true,
+  },
+  webstatus: {
+    scope: "Web機能の対応状況の検索",
+    source: "https://webstatus.dev/",
+    checkedOn: "2027-01-01",
+    noLogin: true,
+    free: true,
+  },
+  pomofocus: {
+    scope: "タイマーの開始・停止（個人・非商用）",
+    source: "https://pomofocus.io/",
+    checkedOn: "2027-01-01",
+    noLogin: true,
+    free: true,
+  },
+  stackedit: {
+    scope: "サンプル文書の表示",
+    source: "https://stackedit.io/app",
+    checkedOn: "2027-01-01",
+    noLogin: true,
+    free: true,
+  },
+  regex101: {
+    scope: "正規表現のテスト",
+    source: "https://regex101.com/",
+    checkedOn: "2026-12-31",
+    noLogin: true,
+    free: true,
+  },
+  osm: {
+    scope: "地図の閲覧",
+    source: "https://www.openstreetmap.org/",
+    checkedOn: "2027-01-01",
+    noLogin: true,
+    free: true,
+  },
+  lichess: {
+    scope: "チェスの入門問題",
+    source: "https://lichess.org/learn",
+    checkedOn: "2027-01-01",
+    noLogin: true,
+    free: true,
+  },
 };
 
 export function usageLabels(slug: App["slug"]) {

@@ -4,7 +4,7 @@ import { decideListing } from "../../scripts/listings";
 import { apps } from "../../src/data/apps";
 import { observations } from "../../src/data/app-details";
 import { verifiedUsage } from "../../src/data/usage";
-import { lastCheck } from "../../src/lib/directory";
+import { lastCheck, pageSize } from "../../src/lib/directory";
 import { collections } from "../../src/lib/discovery";
 import { connect } from "../../src/lib/intake-db";
 
@@ -136,6 +136,31 @@ test("history restores filters and bookmarks but rechecks the listing before dis
   });
 });
 
+for (const path of ["/", "/#directory"]) {
+  test(`a listing refresh restores the expanded home directory at ${path}`, async ({ page }) => {
+    await page.goto(path);
+    if (path === "/") await page.getByRole("button", { name: /^全\d+件を見る/ }).click();
+    const cards = page.getByRole("article");
+    for (let count = pageSize; count < apps.length; count += pageSize) {
+      await expect(cards).toHaveCount(count);
+      await page.getByRole("button", { name: /^さらに\d+件を表示/ }).click();
+    }
+    await expect(cards).toHaveCount(apps.length);
+    const last = cards.last().getByRole("link", { name: /の詳細$/ });
+    await last.scrollIntoViewIfNeeded();
+    const before = await page.evaluate(() => scrollY);
+    expect(before).toBeGreaterThan(0);
+    await last.click();
+    const back = page.getByRole("link", { name: "アプリ一覧に戻る" });
+    await expect(back).toBeVisible();
+    if (path === "/") await back.click();
+    else await page.goBack();
+    await expect(cards).toHaveCount(apps.length);
+    await expect(last).toBeInViewport();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(before, 0);
+  });
+}
+
 test("a listing refresh keeps the scroll offset after returning to new arrivals", async ({ page }) => {
   await page.goto("/discover/new");
   const last = page.getByRole("link", { name: /の詳細$/ }).last();
@@ -172,7 +197,7 @@ test("a hidden collection waits for the recheck before measuring a changed searc
   await page.getByRole("button", { name: "同意して今回の全体集計に参加" }).click();
   await expect(page.getByRole("button", { name: "全体集計を停止して記録を削除" })).toBeEnabled();
   await withOperator(async control => {
-    await page.goto("/discover/new");
+    await page.goto("/discover/category/images");
     await page.getByRole("searchbox").fill("写真を軽くしたい");
     await page.getByRole("link", { name: "Squooshの詳細" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Squoosh");
@@ -180,7 +205,7 @@ test("a hidden collection waits for the recheck before measuring a changed searc
     modes.length = 0;
     let release!: () => void;
     const waiting = new Promise<void>(resolve => { release = resolve; });
-    await page.route(url => url.pathname === "/discover/new", async route => {
+    await page.route(url => url.pathname === "/discover/category/images", async route => {
       await waiting;
       await route.continue();
     });
@@ -201,41 +226,41 @@ test("a collection rechecks on back, hides a paused app in all entries and resto
   const paths = ["/discover/feature/images","/discover/new","/discover/category/images"];
   await withOperator(async control => {
     await page.goto(paths[0]);
-    await page.getByRole("searchbox").fill("写真を軽くしたい");
-    await page.getByRole("link", { name: "Squooshの詳細" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Squoosh");
+    await page.getByRole("searchbox").fill("ドット絵を描きたい");
+    await page.getByRole("link", { name: "JS Paintの詳細" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("JS Paint");
     await control("pause");
     await page.getByRole("link", { name: "アプリ一覧に戻る" }).click();
     await expect(page.getByText("条件に合うアプリがありません。")).toBeVisible();
-    await expect(page.getByRole("searchbox")).toHaveValue("写真を軽くしたい");
+    await expect(page.getByRole("searchbox")).toHaveValue("ドット絵を描きたい");
     for (const path of paths) {
       await page.goto(path);
-      await expect(page.getByRole("link", { name:/Squoosh/ })).toHaveCount(0);
+      await expect(page.getByRole("link", { name:/JS Paint/ })).toHaveCount(0);
     }
     await control("restore");
     for (const path of paths) {
       await page.goto(path);
-      await expect(page.getByRole("link", { name:/^Squooshを試す/ })).toHaveAttribute("href", launch);
+      await expect(page.getByRole("link", { name:/^JS Paintを試す/ })).toHaveAttribute("href", "/open/jspaint");
     }
-  });
+  }, apps.find(item => item.slug === "jspaint")!);
 });
 
 test("empty category keeps a way out and is hidden on home", async ({ page }) => {
   await withOperator(async control => {
     await control("pause");
     await page.goto("/");
-    await expect(page.locator('a[href="/discover/category/productivity"]')).toHaveCount(0);
-    await page.goto("/discover/category/productivity");
+    await expect(page.locator('a[href="/discover/category/maps"]')).toHaveCount(0);
+    await page.goto("/discover/category/maps");
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
     const xml = await (await page.request.get("/sitemap.xml")).text();
-    expect(xml).not.toContain("/discover/category/productivity");
-    expect(xml).not.toContain("/apps/renote");
+    expect(xml).not.toContain("/discover/category/maps");
+    expect(xml).not.toContain("/apps/osm");
     expect(xml).toContain("/discover/new");
     await expect(page.getByText("現在、この一覧で公開中のアプリはありません。")).toBeVisible();
     await page.getByRole("link", { name:"すべてのアプリから探す" }).click();
     await expect(page.getByRole("tab", { name:/すべて/ })).toHaveAttribute("aria-selected","true");
-  }, apps.find(item => item.slug === "renote")!);
+  }, apps.find(item => item.slug === "osm")!);
 });
 
 test("guarded launches cover the public catalog and exclude every pending app", async ({ request }) => {

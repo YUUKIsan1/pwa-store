@@ -88,6 +88,46 @@ export const observations: Partial<Record<App["slug"], Observation>> = {
     checkedOn: "2026-12-31",
     action: "白いキャンバスを塗りつぶし、「編集」から「元に戻す」で白に戻しました。",
   },
+  "mini-qr": {
+    device: "Mac（Codex内ブラウザ）",
+    checkedOn: "2027-01-01",
+    action: "「PWA Store Demo」と入力し、QRコードと画像形式の選択肢を確認しました。読み取りや保存は試していません。",
+  },
+  livecodes: {
+    device: "Mac（Codex内ブラウザ）",
+    checkedOn: "2027-01-01",
+    action: "空のプロジェクトのHTML欄に「PWA Store」と入力し、プレビューに表示されることを確認しました。",
+  },
+  webstatus: {
+    device: "Mac（Codex内ブラウザ）",
+    checkedOn: "2027-01-01",
+    action: "「grid」で検索し、Grid や Subgrid がブラウザ別の対応表に表示されることを確認しました。",
+  },
+  pomofocus: {
+    device: "Mac（Codex内ブラウザ）",
+    checkedOn: "2027-01-01",
+    action: "25分のタイマーを開始し、一時停止しました。",
+  },
+  stackedit: {
+    device: "Mac（Codex内ブラウザ）",
+    checkedOn: "2027-01-01",
+    action: "Welcome file の見出しと新規作成の入口を確認しました。同期や公開は試していません。",
+  },
+  regex101: {
+    device: "Mac（Codex内ブラウザ）",
+    checkedOn: "2026-12-31",
+    action: "式「cat」と例文「one cat」で1件の一致を確認しました。公開保存はしていません。",
+  },
+  osm: {
+    device: "Mac（Codex内ブラウザ）",
+    checkedOn: "2027-01-01",
+    action: "地図を拡大し、レイヤー一覧で「標準」の選択を確認しました。位置情報は提供していません。",
+  },
+  lichess: {
+    device: "Mac（Codex内ブラウザ）",
+    checkedOn: "2027-01-01",
+    action: "ルークを星の位置まで動かし、星3つの評価と次の問題の表示を確認しました。",
+  },
 };
 
 export const nextStep: Record<App["slug"], string> = {
@@ -103,4 +143,12 @@ export const nextStep: Record<App["slug"], string> = {
   tldraw: "付箋にアイデアを書き、近いものをひとまとめに",
   carbon: "「Export」のメニューで画像形式を選択",
   jspaint: "虫眼鏡で拡大して、鉛筆でマスを塗る",
+  "mini-qr": "プレビューでQRコードを確認",
+  livecodes: "HTML欄に「Hello」と書いてプレビューを確認",
+  webstatus: "「Grid」の行でブラウザごとの対応状況を比較",
+  pomofocus: "一区切りついたら「Short Break」で休憩",
+  stackedit: "「New file」で文書を作り「# 見出し」と入力",
+  regex101: "「Test String」に「item 15」と入力して一致箇所を確認",
+  osm: "「レイヤー」で標準と交通マップを切り替え",
+  lichess: "盤面の星を目指して駒を動かす",
 };

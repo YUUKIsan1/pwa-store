@@ -192,7 +192,6 @@
       "icons",
       "display",
       "start",
-      "securityTxt",
       "worker"
     ],
     "observations": {
@@ -207,7 +206,7 @@
     },
     "inputOrigin": "https://monkeytype.com",
     "finalOrigin": "https://monkeytype.com",
-    "checkedAt": "2026-12-27T11:45:11.970Z"
+    "checkedAt": "2027-01-01T00:01:38.283Z"
   },
   "svgomg": {
     "version": 2,
@@ -355,5 +354,236 @@
     "inputOrigin": "https://jspaint.app",
     "finalOrigin": "https://jspaint.app",
     "checkedAt": "2026-12-31T11:24:32.456Z"
+  },
+  "mini-qr": {
+    "version": 2,
+    "passed": [
+      "https",
+      "hsts",
+      "scripts",
+      "redirect",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start",
+      "worker"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 0,
+        "trackers": []
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://mini-qr-code-generator.vercel.app",
+    "finalOrigin": "https://mini-qr-code-generator.vercel.app",
+    "checkedAt": "2027-01-01T00:01:40.493Z"
+  },
+  "livecodes": {
+    "version": 2,
+    "passed": [
+      "https",
+      "nosniff",
+      "referrer",
+      "scripts",
+      "redirect",
+      "manifest",
+      "name",
+      "icons",
+      "display"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 0,
+        "trackers": []
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://livecodes.io",
+    "finalOrigin": "https://livecodes.io",
+    "checkedAt": "2027-01-01T00:01:40.687Z"
+  },
+  "webstatus": {
+    "version": 2,
+    "passed": [
+      "https",
+      "hsts",
+      "nosniff",
+      "frame"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 1,
+        "trackers": [
+          "googletagmanager.com"
+        ]
+      }
+    },
+    "inputOrigin": "https://webstatus.dev",
+    "finalOrigin": "https://webstatus.dev",
+    "checkedAt": "2027-01-01T00:01:40.818Z"
+  },
+  "pomofocus": {
+    "version": 2,
+    "passed": [
+      "https",
+      "nosniff",
+      "referrer",
+      "privacy",
+      "terms",
+      "redirect",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start",
+      "worker"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 3,
+        "trackers": [
+          "googletagmanager.com",
+          "googlesyndication.com"
+        ]
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://pomofocus.io",
+    "finalOrigin": "https://pomofocus.io",
+    "checkedAt": "2027-01-01T00:01:42.426Z"
+  },
+  "stackedit": {
+    "version": 2,
+    "passed": [
+      "https",
+      "hsts",
+      "scripts",
+      "redirect",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start",
+      "worker"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 0,
+        "trackers": []
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://stackedit.io",
+    "finalOrigin": "https://stackedit.io",
+    "checkedAt": "2027-01-01T00:01:43.185Z"
+  },
+  "regex101": {
+    "version": 2,
+    "passed": [
+      "https",
+      "csp",
+      "nosniff",
+      "referrer",
+      "frame",
+      "scripts",
+      "redirect",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start",
+      "worker"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 1,
+        "trackers": []
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://regex101.com",
+    "finalOrigin": "https://regex101.com",
+    "checkedAt": "2027-01-01T00:01:44.668Z"
+  },
+  "osm": {
+    "version": 2,
+    "passed": [
+      "https",
+      "hsts",
+      "csp",
+      "nosniff",
+      "referrer",
+      "frame",
+      "scripts",
+      "terms",
+      "redirect",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start",
+      "securityTxt"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 0,
+        "trackers": []
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://www.openstreetmap.org",
+    "finalOrigin": "https://www.openstreetmap.org",
+    "checkedAt": "2027-01-01T00:01:42.843Z"
+  },
+  "lichess": {
+    "version": 2,
+    "passed": [
+      "https",
+      "hsts",
+      "frame",
+      "scripts",
+      "privacy",
+      "terms",
+      "redirect",
+      "manifest",
+      "name",
+      "icons",
+      "display",
+      "start",
+      "securityTxt"
+    ],
+    "observations": {
+      "scripts": {
+        "count": 0,
+        "trackers": []
+      },
+      "icons": {
+        "checked": 2,
+        "failures": []
+      }
+    },
+    "inputOrigin": "https://lichess.org",
+    "finalOrigin": "https://lichess.org",
+    "checkedAt": "2027-01-01T00:01:44.564Z"
   }
 }

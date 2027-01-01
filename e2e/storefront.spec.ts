@@ -122,9 +122,10 @@ test("search covers hidden cards and detail navigation restores the expanded lis
   const next = apps[limit];
   const link = page.getByRole("link", { name: next.name + "の詳細" });
   await expect(link).toBeFocused();
+  await expect(link).toBeInViewport();
   await link.press("Enter");
   await page.getByRole("link", { name: "アプリ一覧に戻る" }).click();
-  await expect(link).toBeVisible();
+  await expect(link).toBeInViewport();
   const search = page.getByRole("searchbox");
   await search.fill(next.name);
   await expect(link).toBeVisible();

@@ -6,7 +6,7 @@ import { featuredSlug, type App } from "@/data/apps";
 import { filterApps, pageSize, publishedIndex } from "@/lib/directory";
 import { selectApps, type Collection } from "@/lib/discovery";
 import { AppCard } from "./app-card";
-import { currentResults, forgetResults, rememberResults, trackCollectionScroll, updateResults, type DirectoryView } from "./directory-history";
+import { currentResults, forgetResults, rememberResults, trackDirectoryScroll, updateResults, type DirectoryView } from "./directory-history";
 import { openDirectoryEvent } from "./directory-link";
 import { useCatalogStats } from "./use-catalog-stats";
 import { useBookmarks } from "./use-bookmarks";
@@ -86,7 +86,7 @@ export function Directory({ paused, guarded, children, collection, metricsEnable
   }, [collectionPath]);
 
   useLayoutEffect(() => {
-    if (collectionPath && listingVisible) return trackCollectionScroll("/discover/" + collectionPath);
+    if (listingVisible) return trackDirectoryScroll(collectionPath ? "/discover/" + collectionPath : "/");
   }, [collectionPath, listingVisible]);
 
   useLayoutEffect(() => {
@@ -298,7 +298,7 @@ export function Directory({ paused, guarded, children, collection, metricsEnable
                   onLaunch={() => activity({ type: "click", slug: app.slug })}
                   showDates={collection?.entry === "new"}
                   reason={collection?.reasons?.[app.slug]}
-                  onDetails={() => rememberResults(view, app.slug, !!collection)}
+                  onDetails={() => rememberResults(view, app.slug)}
                   saved={saved.has(app.slug)}
                   onSave={(keyboard) => {
                     if (library && keyboard) removedIndex.current = index;

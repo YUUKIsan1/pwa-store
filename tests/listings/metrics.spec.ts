@@ -134,7 +134,7 @@ test("restoring a collection keeps one measured search including later saves and
   page.on("request", request => {
     if (request.url().endsWith("/api/metrics") && request.postDataJSON().entry) posts.push(request.postDataJSON());
   });
-  await context.route("**/open/squoosh", route => route.fulfill({ body: "App" }));
+  await context.route("**/open/jspaint", route => route.fulfill({ body: "App" }));
   await page.goto("/policy");
   await page.getByRole("checkbox", { name: /入口別の集計/ }).check();
   await page.getByRole("button", { name: "同意して今回の全体集計に参加" }).click();
@@ -146,16 +146,16 @@ test("restoring a collection keeps one measured search including later saves and
       const entry = path.split("/")[0];
       await page.goto("/discover/" + path);
       const search = page.getByRole("searchbox");
-      await search.fill("写真を軽くしたい");
+      await search.fill("ドット絵を描きたい");
       const actions = () => posts.filter(item => item.entry === entry && item.mode === "search");
       await expect.poll(() => actions().length).toBe(1);
-      await page.getByRole("link", { name: "Squooshの詳細" }).click();
+      await page.getByRole("link", { name: "JS Paintの詳細" }).click();
       await page.getByRole("link", { name: "アプリ一覧に戻る" }).click();
-      await expect(search).toHaveValue("写真を軽くしたい");
+      await expect(search).toHaveValue("ドット絵を描きたい");
       await page.waitForTimeout(950);
-      await page.getByRole("button", { name: "Squooshを保存" }).click();
+      await page.getByRole("button", { name: "JS Paintを保存" }).click();
       const popup = page.waitForEvent("popup");
-      await page.getByRole("link", { name: /^Squooshを試す/ }).click();
+      await page.getByRole("link", { name: /^JS Paintを試す/ }).click();
       await (await popup).close();
       await expect.poll(() => actions().some(item => item.type === "click")).toBe(true);
       expect(actions().map(item => item.type)).toEqual(["view", "save", "click"]);
@@ -163,8 +163,8 @@ test("restoring a collection keeps one measured search including later saves and
       await expect.poll(async () => Array.from(await db`
         select clicked, saved from metrics.entry_views where source=${entry} and mode='search'`))
         .toEqual([{ clicked: true, saved: true }]);
-      await page.getByRole("button", { name: "Squooshの保存を解除" }).click();
-      await search.fill("Squoosh");
+      await page.getByRole("button", { name: "JS Paintの保存を解除" }).click();
+      await search.fill("JS Paint");
       await expect.poll(() => actions().length).toBe(4);
       expect(actions()[3].view).not.toBe(actions()[0].view);
     }
@@ -216,7 +216,7 @@ test("collection IDs follow the filters and order actually restored without open
   expect(posts[4].view).not.toBe(posts[3].view);
   // Reloading the same default list must keep its ID, even for an immediate save.
   await page.reload();
-  await page.getByRole("button", { name: "Squooshを保存" }).click();
+  await page.getByRole("button", { name: "LiveCodesを保存" }).click();
   await expect.poll(() => posts.at(-1)?.type).toBe("save");
   expect(posts).toHaveLength(6);
   expect(posts[5].view).toBe(posts[4].view);

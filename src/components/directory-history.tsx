@@ -16,10 +16,9 @@ export type DirectoryView = Required<Omit<DirectoryFilters, "saved">> & {
 
 let pendingDetail: App["slug"] | undefined;
 
-// 同じタブで一覧から詳細を開いたときだけ、一覧の履歴に検索条件を追加する。
-export function rememberResults(view: DirectoryView, slug: App["slug"], collection = false) {
-  const state = { ...window.history.state, storeResults: view };
-  if (collection) state.collectionScroll = window.scrollY;
+// 同じタブで一覧から詳細を開いたときだけ、検索条件と表示位置を履歴に残す。
+export function rememberResults(view: DirectoryView, slug: App["slug"]) {
+  const state = { ...window.history.state, storeResults: view, collectionScroll: window.scrollY };
   window.history.replaceState(state, "");
   pendingDetail = slug;
 }
@@ -33,11 +32,12 @@ const positions = new Map<string, number>();
 
 // A history traversal can precede the next scroll event. Capture its outgoing
 // position without calling replaceState during navigation (which can cancel it).
-export function trackCollectionScroll(path: string) {
+export function trackDirectoryScroll(path: string) {
   const navigation = (window as Window & { navigation?: PageNavigation }).navigation;
-  const key = navigation?.currentEntry?.key;
   let timer: number;
   function leaving(event: Event) {
+    // The header can open /#directory without remounting the home page.
+    const key = navigation?.currentEntry?.key;
     if (!navigation || !key || !("navigationType" in event) || event.navigationType === "replace" ||
         window.location.pathname !== path || !currentResults()) return;
     const active = new Set(navigation.entries().map(item => item.key));
@@ -59,9 +59,10 @@ export function trackCollectionScroll(path: string) {
   // Wait for the guarded list to regain its height and the router to restore history.
   const frame = requestAnimationFrame(() => {
     if (window.location.pathname !== path) return;
+    const key = navigation?.currentEntry?.key;
     const position = (key && positions.get(key)) ?? window.history.state?.collectionScroll;
     if (key) positions.delete(key);
-    if (typeof position === "number") window.scrollTo(0, position);
+    if (currentResults() && typeof position === "number") window.scrollTo(0, position);
     navigation?.addEventListener("navigate", leaving);
     window.addEventListener("scroll", onScroll);
     window.addEventListener("scrollend", savePosition);
@@ -131,6 +132,7 @@ export function forgetResults() {
   if (!currentResults()) return;
   const state = { ...window.history.state };
   delete state.storeResults;
+  delete state.collectionScroll;
   window.history.replaceState(state, "");
 }
 

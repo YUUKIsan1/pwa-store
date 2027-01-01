@@ -15,12 +15,20 @@ function directory(page: Page) {
   };
 }
 
-test("search by purpose finds the approved code image and pixel art tools", async ({ page }) => {
+test("search by purpose finds approved tools even beyond the first page", async ({ page }) => {
   await page.goto("/#directory");
   const ui = directory(page);
   for (const [term, name, slug] of [
     ["コードを画像にしたい", "Carbon", "carbon"],
     ["ドット絵を描きたい", "JS Paint", "jspaint"],
+    ["ブラウザ対応を調べたい", "Web Platform Status", "webstatus"],
+    ["コードを書きたい", "LiveCodes", "livecodes"],
+    ["ＱＲコード", "Mini QR", "mini-qr"],
+    ["Markdownを書きたい", "StackEdit", "stackedit"],
+    ["集中タイマー", "Pomofocus", "pomofocus"],
+    ["チェスを学びたい", "Lichess", "lichess"],
+    ["正規表現", "regex101", "regex101"],
+    ["地図を見たい", "OpenStreetMap", "osm"],
   ]) {
     await ui.search.fill(term);
     await expect(ui.names).toHaveText([name]);

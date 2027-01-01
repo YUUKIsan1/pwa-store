@@ -51,15 +51,29 @@ export async function listings({ db, diagnose }: Context, input: Input, confirm:
   const { action, id } = input;
   if (action === "list") {
     const lookup = await listingStates(db);
-    const checks = await db`select slug, url, problem, reports, failures, since, last_success from listing.health`;
+    const checks = await db`select slug, url, problem, reports, failures, since, last_success, observed_at from listing.health`;
+    const bySlug = new Map(checks.map(item => [item.slug, item]));
+    const rows = apps.map(app => {
+      const record = bySlug.get(app.slug);
+      const check = record?.url === app.url ? record : undefined;
+      const priority = check?.reports > 0 || check?.problem === "診断先の不一致";
+      return { app, state: lookup(app), check, priority };
+    });
+    const paused = rows.filter(row => row.state.paused).length;
+    const attention = rows.filter(row => row.priority || row.check?.problem);
+    const missing = rows.filter(row => !row.check || row.check.reports == null);
     return <>
       <span className="eyebrow">掲載担当</span><h1>掲載管理 <em>{apps.length}件</em></h1>
+      <section className="panel" aria-label="掲載と監視の集計">
+        <h2>公開中 {rows.length - paused}件　停止中 {paused}件</h2>
+        <p>要確認 {attention.length}件（うち優先 {attention.filter(row => row.priority).length}件）　
+          診断失敗 {rows.filter(row => row.check?.problem).length}件　監視情報不足 {missing.length}件</p>
+        <small>停止中を含む直近の監視記録です。診断失敗と重大通報の重複は要確認に1件と数えます。
+          診断または通報が未取得のアプリは、監視情報不足にも数えます。</small>
+      </section>
       {await trends(db)}
       <section className="panel rows">
-        {apps.map((app) => {
-          const state = lookup(app);
-          const check = checks.find((item) => item.slug === app.slug && item.url === app.url);
-          const priority = check?.reports > 0 || check?.problem === "診断先の不一致";
+        {rows.map(({ app, state, check, priority }) => {
           return <form className="row" key={app.slug} method="post">
             <input type="hidden" name="id" value={app.slug} />
             <div><strong>{app.name}</strong><small>{app.url}</small>
@@ -68,6 +82,7 @@ export async function listings({ db, diagnose }: Context, input: Input, confirm:
             <div>{priority && <b>優先確認　</b>}{check?.problem ?? (check ? "診断成功" : "診断未取得")}
               <small>重大通報 {check?.reports ?? "未取得"}　連続失敗 {check?.failures ?? 0}回</small>
               {check?.since && <small>発生　{time(check.since)}</small>}
+              <small>監視日時　{time(check?.observed_at)}</small>
               <small>最終成功　{time(check?.last_success)}</small>
             </div>
             <span className={state.paused ? "tag held" : "tag approved"}>{state.paused ? "停止中" : "掲載中"}</span>
