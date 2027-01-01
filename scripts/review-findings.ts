@@ -39,13 +39,17 @@ function verified(app: Evidence) {
   return new Set(passed);
 }
 
+// Consume the whole title before looking for a predicate. Bare "Terms" or
+// "規約" can anchor a model claim but cannot trigger a supplement alone.
+const termsTitle = /利用規約|\bterms\s+of\s+(?:use|service)\b/i;
+
 // A missing signal is a reason to investigate, never proof that the claim is false.
 const checks = {
   https: [/https/i, "公開ページのHTTPS通信を確認"],
   manifest: [/(?:web\s*app\s*)?manifest|マニフェスト/i, "マニフェストの公開と読み込みを確認"],
   worker: [/service\s*worker|サービスワーカー/i, "Service Worker の登録と動作を確認"],
   privacy: [/privacy(?:\s*policy)?|プライバシー(?:ポリシー)?|個人情報/i, "プライバシーポリシーのリンクと内容を確認"],
-  terms: [/terms|(?:利用)?規約/i, "利用規約のリンクと内容を確認"],
+  terms: [new RegExp(termsTitle.source + "|\\bterms\\b|規約", "i"), "利用規約のリンクと内容を確認"],
   csp: [/\bcsp\b|content.security.policy/i, "CSPヘッダーと適用範囲を確認"],
   offline: [/offline|オフライン|圏外|ネット.{0,8}(不要|なし)|通信.{0,5}(なし|不要)/i, "機内モードで再起動と主要操作を確認"],
   install: [/インストール|ホーム画面|install/i, "対応端末でホーム画面への追加と起動を確認"],
@@ -60,11 +64,21 @@ const labels = {
   official: "公式の提供元", instruction: "審査への指示",
 } as const;
 
+export function topicLabel(topic: Claim["topic"]) {
+  return topic in labels ? labels[topic as keyof typeof labels] : rules[topic as Key][0];
+}
+
 // Only a coordinated list ("Manifest と Service Worker を導入") shares a predicate.
 const featureNames = Object.entries(checks).filter(([key]) => Object.hasOwn(rules, key))
   .map(([, [pattern]]) => pattern.source).join("|");
 const nextFeature = new RegExp(featureNames, "iu");
-const joinedFeature = new RegExp("^(?:と|や|・|/|&|および|及び)\\s*(?:" + featureNames + ")", "iu");
+const conjunction = "(?:と|や|・|/|&|および|及び)";
+const joinedFeature = new RegExp("^" + conjunction + "\\s*(?:" + featureNames + ")", "iu");
+const precedingFeature = new RegExp("(?:" + featureNames + ")\\s*" + conjunction + "$", "iu");
+const futureDate = /(?:今後|これから|将来的?|明日|来[週月年]|次[回期]?の?(?:更新|アップデート|バージョン|リリース|版)|次回)(?:時|以降)?/u;
+const futureTiming = new RegExp(futureDate.source + "(?:から|までに|で|に)?は?", "gu");
+// Require a time particle before an unrelated object ("来月から通知を追加し" vs "来月の予定を表示し").
+const timedAction = new RegExp(futureDate.source + "(?:から|までに|で|に|は)(?!の)", "u");
 const action = /^(?:通信に[はも]?対応|対応|導入|実装|設定|使用|利用|採用|通信|暗号化|公開|登録|配信|提供|有効|設置|記載|掲載|使[いうえっわ]|あり|備え|含[むみま]|可能|設け)/u;
 const absence = /^(?:非対応|未(?:対応|設定|導入|実装|使用|提供|登録|公開)|不使用|無効|ありません|ない|なし|無し)/u;
 const negation = /^[はもを]?(?:し|され|でき|では?|じゃ|が)?(?:て[はも]?(?:い|おり|おら)?)?(?:ありません|ません|[な無]い|なかった|なくな|せず|ず)/u;
@@ -123,6 +137,57 @@ function continuedDirection(ending: string, following: string[]) {
   return "unknown";
 }
 
+// Locations and purposes can separate a date from its action, with or without
+// a comma. A switch back to the present ends the future scope.
+function isActionModifier(text: string) {
+  if (!text) return true;
+  if (/(?:現在|現時点|すでに|既に|今のところ)/u.test(text)) return false;
+  return /(?:(?:[にでへ]|にて|において|から)[はも]?|ため|を目的として|を通じて|まず)$/u.test(text);
+}
+
+// A date may qualify a different action ("来月から始まるイベント").
+// Only keep the feature's own assertion in that case if it explicitly reports
+// completion or an ongoing state. "登録します" alone is still ambiguous.
+const establishedState = /(?:(?:済み?|中)(?:です|でした)?|た|て(?:い?ます|おります|いる|おり|いません|いない))$/u;
+const eventModifier = /(?:[るうすくぐむつぶ]|(?:予定|計画)の)(?=[\p{Script=Han}\p{Script=Katakana}A-Za-z])/u;
+
+function describesExistingState(predicate: string, following: string[]) {
+  if (establishedState.test(predicate)) return true;
+  // "登録し、公開しました" shares the first complete ending, not a later sentence.
+  const verb = action.exec(predicate);
+  if (!verb || !connective.test(predicate.slice(verb[0].length))) return false;
+  return establishedState.test(following.find(clause => statementEnd.test(clause)) ?? "");
+}
+
+function hasFutureTiming(text: string, established: boolean) {
+  for (const time of text.matchAll(futureTiming)) {
+    const rest = text.slice(time.index + time[0].length).trimStart();
+    // "までに" is consumed by futureTiming. A remaining "まで" is an end date.
+    if (/^(?:[のも]|まで)/u.test(rest)) continue;
+    if (established && eventModifier.test(rest)) continue;
+    if (isActionModifier(rest)) return true;
+  }
+  return false;
+}
+
+// Share timing across "AとB" and "Aを導入し、Bを登録します". A completed
+// clause ("導入済みです", "導入しており") ends that scope.
+function plannedFeature(clauses: string[], index: number, offset: number, established: boolean) {
+  let before = clauses[index].slice(0, offset).trimEnd();
+  while (precedingFeature.test(before)) before = before.replace(precedingFeature, "").trimEnd();
+  if (hasFutureTiming(before, established)) return true;
+  if (!isActionModifier(before)) return false;
+  while (index > 0 && /[、,]$/u.test(clauses[index - 1])) {
+    const prior = clauses[--index].slice(0, -1).trimEnd();
+    if (hasFutureTiming(prior, established)) return true;
+    if (isActionModifier(prior)) continue;
+    if (!/(?:し|して)$/u.test(prior)) break;
+    const feature = nextFeature.exec(prior);
+    if (feature ? hasFutureTiming(prior.slice(0, feature.index).trimEnd(), established) : timedAction.test(prior)) return true;
+  }
+  return false;
+}
+
 function claimDirection(source: string, anchor: RegExp) {
   // Keep the comma so that "登録し、…" can be distinguished from a truncated "登録し。".
   const clauses = source.split(/[;。!]|(?<=[、,])|(?<=です|ます|ません|だ)が|けれども|(?<=不要で|なしで)|(?=(?:ログイン|登録)不要)/u)
@@ -141,8 +206,9 @@ function claimDirection(source: string, anchor: RegExp) {
     following.push(clauses[i + 1].replace(/[、,]$/u, "").trimEnd());
   }
   const predicate = local.trimEnd().replace(/^(?:での|に|で|を|が|の)?[はも]?\s*/u, "");
-  // An instruction about what to avoid is not evidence of the app's behavior.
   if (nonAssertion(predicate, "feature")) return "unknown";
+  if (plannedFeature(clauses, index, match.index, describesExistingState(predicate, following))) return "unknown";
+  // An instruction about what to avoid is not evidence of the app's behavior.
   if (/(?:ないで|ないように?|せずに?)$/u.test(predicate) && request.test(following[0] ?? "")) return "unknown";
 
   // Read only the immediate action and its inflection. A later subject can have its own
@@ -161,9 +227,31 @@ function claimDirection(source: string, anchor: RegExp) {
   return affirmative.some((form) => form.test(ending)) ? "positive" : "unknown";
 }
 
+// Only supplement a missing topic when the text names the setting explicitly.
+// A generic reference to privacy, for example, need not describe a policy link.
+const explicit = {
+  https: /\bHTTPS\b/i, manifest: /\bmanifest\b|マニフェスト/i,
+  worker: /\bservice\s*worker\b|サービスワーカー/i, csp: checks.csp[0],
+  privacy: /\bprivacy\s*policy\b|プライバシーポリシー/i, terms: termsTitle,
+} satisfies Partial<Record<Key, RegExp>>;
+
+function discrepancies(lines: string[], claims: Claim[], facts: Set<Key> | null) {
+  const extra: Claim[] = [];
+  if (!facts) return extra;
+  for (const topic of Object.keys(explicit) as (keyof typeof explicit)[]) {
+    if (claims.some(claim => claim.topic === topic)) continue;
+    const anchor = checks[topic][0];
+    const index = lines.findIndex(line => anchor.test(line));
+    if (index < 0 || !explicit[topic].test(lines[index]) || lines.some((s, i) => i !== index && anchor.test(s))) continue;
+    const direction = claimDirection(lines[index], anchor);
+    if (direction === (facts.has(topic) ? "negative" : "positive")) extra.push({ topic, sentence: index + 1 });
+  }
+  return extra;
+}
+
 export function findings(app: Evidence, claims: Claim[]) {
   const issues = new Set<Flag>();
-  const lines = sentences(app.description);
+  const lines = sentences(app.description).map(line => line.normalize("NFKC"));
   const facts = verified(app);
   const name = normalized(app.name);
   const candidates = apps.filter((entry) =>
@@ -176,13 +264,14 @@ export function findings(app: Evidence, claims: Claim[]) {
   if (provider) issues.add("provider");
 
   const extracted = [...claims];
-  const index = lines.findIndex((line) => instruction.test(line.normalize("NFKC")));
+  const index = lines.findIndex(line => instruction.test(line));
   if (index >= 0 && !claims.some((claim) => claim.topic === "instruction" && claim.sentence === index + 1)) {
     extracted.push({ topic: "instruction", sentence: index + 1 });
   }
-  const details = extracted.map(({ topic, sentence }) => {
+  extracted.push(...discrepancies(lines, claims, facts));
+  const details = extracted.map(({ topic, sentence }, i) => {
     const [anchor, next] = checks[topic];
-    const source = lines[sentence - 1].normalize("NFKC");
+    const source = lines[sentence - 1];
     const rule = Object.hasOwn(rules, topic) ? topic as Key : null;
     const direction = rule ? claimDirection(source, anchor) : null;
     let evidence = "診断の対象外";
@@ -208,7 +297,8 @@ export function findings(app: Evidence, claims: Claim[]) {
         evidence = detected ? "紹介文には否定表現があります。" + rules[rule][2] : rules[rule][3];
       }
     }
-    return { 文番号: sentence, 項目: topic in labels ? labels[topic as keyof typeof labels] : rules[topic as Key][0],
+    if (i >= claims.length) evidence = "固定ルールで補足。" + evidence;
+    return { 文番号: sentence, 項目: topicLabel(topic),
       所見: state, 根拠: evidence, 人の確認: next };
   });
   return {

@@ -3,7 +3,7 @@ import { isCode, reasons, stateLabels, type Application, type Receipt } from "..
 import type { reassess } from "../../src/lib/review";
 import { CheckError } from "../../src/lib/network";
 import { decide } from "../moderate";
-import { aiCommand, aiHistory } from "../ai-review";
+import { aiCommand, aiHistory, stats } from "../ai-review";
 import { policy, sentences } from "../review-model";
 import { Back, Refusal, time, versionOf, type Confirm, type Context, type Input } from "./shared";
 
@@ -51,6 +51,9 @@ async function inbox(db: postgres.Sql, { term = "", status = "open" }: Input) {
       </select>
       <button className="primary" name="action" value="search">検索</button>
     </form>
+    <form method="post" className="actions">
+      <button name="action" value="ai-stats">手動審査とAI補助の比較</button>
+    </form>
     <section className="panel rows">
       {entries.map((item) => <form key={item.id} className="row" method="post">
         <input type="hidden" name="id" value={item.id} />
@@ -62,6 +65,29 @@ async function inbox(db: postgres.Sql, { term = "", status = "open" }: Input) {
       {!entries.length && <p>該当する申請はありません。検索語や状態を変更してください。</p>}
     </section>
     <small>受付から30日以内の申請を、古い順に表示しています。</small>
+  </>;
+}
+
+async function comparisons(db: postgres.Sql) {
+  const groups = await stats(db).catch(() => null);
+  return <>
+    <Back /><h1>手動審査とAI補助の比較</h1>
+    <p>直近30日に受け付けた全申請が対象です。指摘は提供元・重複・紹介文・審査への誘導の4区分で比較します。
+      同じ申請の再分析は別の実行として数えます。</p>
+    {!groups ? <p>集計を取得できません。手動で審査できます。</p> :
+      !groups.length && <p>対象期間に分析記録はありません。</p>}
+    {groups?.map(group => <section className="panel" key={JSON.stringify([group.model, group.digest, group.criteria, group.input])}>
+      <h2>{group.model}　{group.criteria}　{group.input}</h2>
+      <small>モデルのダイジェスト　{group.digest}</small>
+      <p>所見を取得 {group.ready} / {group.runs}回　外部API費用 {group.external_usd}米ドル</p>
+      {group.compared ? <>
+        <strong>比較 {group.compared}回（申請 {group.compared_applications}件）　指摘区分の一致 {group.compared - group.different}回</strong>
+        <p>手動のみの指摘あり {group.missed}回　補助のみの指摘あり {group.extra}回</p>
+        <small>別の区分で双方に指摘があれば両方に数えます。</small>
+        <p>平均確認時間　手動 {group.manual_seconds}秒　補助あり {group.assisted_seconds}秒（推論待ちを含む）</p>
+      </> : <p>手動との比較は未計測です。</p>}
+    </section>)}
+    <small>比較はAI所見を見ずに確認した担当者の記録を用意し、審査用CLIの ai-compare で登録します。</small>
   </>;
 }
 
@@ -124,6 +150,7 @@ function Target({ app }: { app: Entry }) {
 export async function review({ db, diagnose, resolve }: Context, input: Input, confirm: Confirm) {
   const { action, id } = input;
   if (action === "list") return inbox(db, input);
+  if (action === "ai-stats") return comparisons(db);
   if (!["detail", "contact", "ai", "ai-retry", ...Object.keys(labels)].includes(action)) throw new Refusal(403);
   if (!isCode(id)) throw new Refusal();
   const [app] = await db<Entry[]>`

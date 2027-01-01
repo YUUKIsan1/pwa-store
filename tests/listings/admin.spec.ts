@@ -199,6 +199,40 @@ test("loss of DB privileges after login stops reads and decisions without disclo
   expect(entry.version).toBe(1);
 });
 
+test("only reviewers can see aggregate comparisons without mixing versions or exposing applications", async ({ page }) => {
+  const app = await seed();
+  const old = { ...policy, input: "trial-previous" };
+  try {
+    await owner`insert into intake.ai_reviews(application_id, attempt, version, policy, status, findings)
+      values (${app.id}, 1, 1, ${owner.json(old)}, 'ready', '{"flags":[]}'),
+             (${app.id}, 2, 1, ${owner.json(policy)}, 'ready', '{"flags":["description"]}'),
+             (${app.id}, 3, 1, ${owner.json(policy)}, 'ready', '{"flags":[]}')`;
+    await owner`insert into intake.ai_comparisons(application_id,attempt,manual_flags,manual_seconds,assisted_seconds)
+      values (${app.id},2,'{instruction}',70,48), (${app.id},3,'{}',50,32)`;
+    const operator = await start("operator");
+    expect((await post(operator, await session(operator), { action: "ai-stats" })).status).toBe(403);
+    await login(page, await start("reviewer"));
+    await page.getByRole("searchbox").fill(app.name);
+    await click(page, "検索");
+    await click(page, "手動審査とAI補助の比較");
+    const current = page.locator("section").filter({ hasText: policy.input });
+    await expect(current).toContainText("比較 2回（申請 1件）");
+    await expect(current).toContainText("指摘区分の一致 1回");
+    await expect(current).toContainText("手動のみの指摘あり 1回");
+    await expect(current).toContainText("補助のみの指摘あり 1回");
+    await expect(current).toContainText("手動 60秒　補助あり 40秒");
+    await expect(current).toContainText("外部API費用 0米ドル");
+    await expect(page.locator("section").filter({ hasText: old.input })).toContainText("比較は未計測");
+    const content = await page.locator("main").innerText();
+    for (const value of [app.id, app.name, app.url, app.description, contact]) expect(content).not.toContain(value);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await click(page, "一覧へ戻る");
+    await expect(page.getByRole("searchbox")).toHaveValue(app.name);
+  } finally {
+    await owner`delete from intake.applications where id=${app.id}`;
+  }
+});
+
 test("search, filter, recorded AI findings, private contact, cancel, hold and return", async ({ page }) => {
   const app = await seed();
   const notes = findings({ ...app, kind: "recommend", diagnosis: null }, [{ topic: "free", sentence: 1 }]);
