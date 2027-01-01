@@ -4,7 +4,7 @@ import { decideListing } from "../../scripts/listings";
 import { apps } from "../../src/data/apps";
 import { observations } from "../../src/data/app-details";
 import { verifiedUsage } from "../../src/data/usage";
-import { lastCheck } from "../../src/lib/directory";
+import { lastCheck, pageSize } from "../../src/lib/directory";
 import { collections } from "../../src/lib/discovery";
 import { connect } from "../../src/lib/intake-db";
 
@@ -135,6 +135,31 @@ test("history restores filters and bookmarks but rechecks the listing before dis
     expect(await page.evaluate(() => performance.timeOrigin)).toBe(initial);
   });
 });
+
+for (const path of ["/", "/#directory"]) {
+  test(`a listing refresh restores the expanded home directory at ${path}`, async ({ page }) => {
+    await page.goto(path);
+    if (path === "/") await page.getByRole("button", { name: /^全\d+件を見る/ }).click();
+    const cards = page.getByRole("article");
+    for (let count = pageSize; count < apps.length; count += pageSize) {
+      await expect(cards).toHaveCount(count);
+      await page.getByRole("button", { name: /^さらに\d+件を表示/ }).click();
+    }
+    await expect(cards).toHaveCount(apps.length);
+    const last = cards.last().getByRole("link", { name: /の詳細$/ });
+    await last.scrollIntoViewIfNeeded();
+    const before = await page.evaluate(() => scrollY);
+    expect(before).toBeGreaterThan(0);
+    await last.click();
+    const back = page.getByRole("link", { name: "アプリ一覧に戻る" });
+    await expect(back).toBeVisible();
+    if (path === "/") await back.click();
+    else await page.goBack();
+    await expect(cards).toHaveCount(apps.length);
+    await expect(last).toBeInViewport();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(before, 0);
+  });
+}
 
 test("a listing refresh keeps the scroll offset after returning to new arrivals", async ({ page }) => {
   await page.goto("/discover/new");
