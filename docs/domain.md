@@ -11,6 +11,8 @@
 - 診断結果、個別バッジ案内、申請、通報、停止中の詳細、空の一覧は `noindex`。API・起動用URL・診断画像にも検索除外ヘッダーを返す。審査ツールは引き続きローカル専用。未承認の候補は公開リストに入れない。クローラーが指示を読めるよう `/robots.txt` は取得を許可する。[Google の robots 指示](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag)
 - Vercel Preview は全パスに `X-Robots-Tag: noindex, nofollow` を設定し、サイトマップは404、robotsにその参照を載せない。検索除外はアクセス制御を兼ねない。
 
+現行URLの所有権確認と検索実績の記録は [Search Console の手順](search-console.md) を参照してください。移行前の基準値にも使えます。
+
 ## 独自ドメインの候補（未取得）
 
 2026年12月31日（日本時間）に [Vercel Registrar](https://vercel.com/docs/domains/registrar-api) で照会した1年分の参考額。空き状況・価格・税額は将来の契約時に再確認する。

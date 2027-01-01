@@ -1,7 +1,28 @@
 import { expect, test } from "@playwright/test";
 import { apps } from "../src/data/apps";
 import { collections } from "../src/lib/discovery";
-import { customOrigin, legacyOrigin, siteOrigin } from "../src/lib/site";
+import { customOrigin, legacyOrigin, searchVerification, siteOrigin } from "../src/lib/site";
+
+test("Search Console receives verification in the initial head only on the production home page", async ({ request }) => {
+  const host = new URL(legacyOrigin).host;
+  const proof = searchVerification("production", host)!.google;
+  for (const [domain, path] of [[host, "/"], [host, "/apps/squoosh"], [new URL(customOrigin).host, "/"], ["preview.vercel.app", "/"]]) {
+    // Only override Host. Playwright still connects to the local Next server.
+    const response = await request.get(path, {
+      headers: { Host: domain, "User-Agent": "Google-Site-Verification/1.0" }, maxRedirects: 0,
+    });
+    expect(response.status()).toBe(200);
+    const html = await response.text();
+    const tags = html.match(/<meta name="google-site-verification"[^>]*>/g) ?? [];
+    if (process.env.VERCEL_ENV === "production" && domain === host && path === "/") {
+      expect(tags).toHaveLength(1);
+      expect(tags[0]).toContain(`content="${proof}"`);
+      expect(html.slice(0, html.indexOf("</head>"))).toContain(tags[0]);
+    } else {
+      expect(tags).toHaveLength(0);
+    }
+  }
+});
 
 test("sitemap contains exactly the public pages, with matching search and social metadata", async ({ page, request }) => {
   const paths = ["/", "/policy", "/badges", "/check",

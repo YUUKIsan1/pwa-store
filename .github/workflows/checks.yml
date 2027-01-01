@@ -43,6 +43,10 @@ jobs:
         env:
           LISTINGS_REQUIRED: "1"
       - run: npx playwright install --with-deps --only-shell chromium
+      - name: Check Search Console verification on the local server with the production host
+        run: npx playwright test e2e/seo.spec.ts -g "Search Console"
+        env:
+          VERCEL_ENV: production
       - run: npm run test:e2e
       - name: Test listing controls and opt-in metrics with separate web roles
         env:
