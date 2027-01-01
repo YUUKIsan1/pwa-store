@@ -39,13 +39,17 @@ function verified(app: Evidence) {
   return new Set(passed);
 }
 
+// Consume the whole title before looking for a predicate. Bare "Terms" or
+// "規約" can anchor a model claim but cannot trigger a supplement alone.
+const termsTitle = /利用規約|\bterms\s+of\s+(?:use|service)\b/i;
+
 // A missing signal is a reason to investigate, never proof that the claim is false.
 const checks = {
   https: [/https/i, "公開ページのHTTPS通信を確認"],
   manifest: [/(?:web\s*app\s*)?manifest|マニフェスト/i, "マニフェストの公開と読み込みを確認"],
   worker: [/service\s*worker|サービスワーカー/i, "Service Worker の登録と動作を確認"],
   privacy: [/privacy(?:\s*policy)?|プライバシー(?:ポリシー)?|個人情報/i, "プライバシーポリシーのリンクと内容を確認"],
-  terms: [/terms|(?:利用)?規約/i, "利用規約のリンクと内容を確認"],
+  terms: [new RegExp(termsTitle.source + "|\\bterms\\b|規約", "i"), "利用規約のリンクと内容を確認"],
   csp: [/\bcsp\b|content.security.policy/i, "CSPヘッダーと適用範囲を確認"],
   offline: [/offline|オフライン|圏外|ネット.{0,8}(不要|なし)|通信.{0,5}(なし|不要)/i, "機内モードで再起動と主要操作を確認"],
   install: [/インストール|ホーム画面|install/i, "対応端末でホーム画面への追加と起動を確認"],
@@ -68,7 +72,13 @@ export function topicLabel(topic: Claim["topic"]) {
 const featureNames = Object.entries(checks).filter(([key]) => Object.hasOwn(rules, key))
   .map(([, [pattern]]) => pattern.source).join("|");
 const nextFeature = new RegExp(featureNames, "iu");
-const joinedFeature = new RegExp("^(?:と|や|・|/|&|および|及び)\\s*(?:" + featureNames + ")", "iu");
+const conjunction = "(?:と|や|・|/|&|および|及び)";
+const joinedFeature = new RegExp("^" + conjunction + "\\s*(?:" + featureNames + ")", "iu");
+const precedingFeature = new RegExp("(?:" + featureNames + ")\\s*" + conjunction + "$", "iu");
+const futureDate = /(?:今後|これから|将来的?|明日|来[週月年]|次回|次[回期]?の?(?:更新|アップデート|バージョン|リリース|版))(?:時|以降)?/u;
+const futureTiming = new RegExp(futureDate.source + "(?:から|までに|で|に)?は?(?:\\s*新たに)?$", "u");
+// Require a time particle before an unrelated object ("来月から通知を追加し" vs "来月の予定を表示し").
+const timedAction = new RegExp(futureDate.source + "(?:から|までに|で|に|は)(?!の)", "u");
 const action = /^(?:通信に[はも]?対応|対応|導入|実装|設定|使用|利用|採用|通信|暗号化|公開|登録|配信|提供|有効|設置|記載|掲載|使[いうえっわ]|あり|備え|含[むみま]|可能|設け)/u;
 const absence = /^(?:非対応|未(?:対応|設定|導入|実装|使用|提供|登録|公開)|不使用|無効|ありません|ない|なし|無し)/u;
 const negation = /^[はもを]?(?:し|され|でき|では?|じゃ|が)?(?:て[はも]?(?:い|おり|おら)?)?(?:ありません|ません|[な無]い|なかった|なくな|せず|ず)/u;
@@ -127,6 +137,22 @@ function continuedDirection(ending: string, following: string[]) {
   return "unknown";
 }
 
+// Share timing across "AとB" and "Aを導入し、Bを登録します". A completed
+// clause ("導入済みです", "導入しており") ends that scope.
+function plannedFeature(clauses: string[], index: number, offset: number) {
+  let before = clauses[index].slice(0, offset).trimEnd();
+  while (precedingFeature.test(before)) before = before.replace(precedingFeature, "").trimEnd();
+  if (before && before !== "新たに") return futureTiming.test(before);
+  while (index > 0 && /[、,]$/u.test(clauses[index - 1])) {
+    const prior = clauses[--index].slice(0, -1).trimEnd();
+    if (futureTiming.test(prior)) return true;
+    if (!/(?:し|して)$/u.test(prior)) break;
+    const feature = nextFeature.exec(prior);
+    if (feature ? futureTiming.test(prior.slice(0, feature.index).trimEnd()) : timedAction.test(prior)) return true;
+  }
+  return false;
+}
+
 function claimDirection(source: string, anchor: RegExp) {
   // Keep the comma so that "登録し、…" can be distinguished from a truncated "登録し。".
   const clauses = source.split(/[;。!]|(?<=[、,])|(?<=です|ます|ません|だ)が|けれども|(?<=不要で|なしで)|(?=(?:ログイン|登録)不要)/u)
@@ -135,7 +161,7 @@ function claimDirection(source: string, anchor: RegExp) {
   if (index < 0 || clauses.slice(index + 1).some((clause) => anchor.test(clause))) return "unknown";
   const clause = clauses[index];
   const match = anchor.exec(clause);
-  if (!match) return "unknown";
+  if (!match || plannedFeature(clauses, index, match.index)) return "unknown";
   let tail = clause.slice(match.index + match[0].length).replace(/[、,]$/u, "").trim();
   if (anchor.test(tail)) return "unknown";
   while (joinedFeature.test(tail)) tail = tail.replace(joinedFeature, "").trimStart();
@@ -170,7 +196,7 @@ function claimDirection(source: string, anchor: RegExp) {
 const explicit = {
   https: /\bHTTPS\b/i, manifest: /\bmanifest\b|マニフェスト/i,
   worker: /\bservice\s*worker\b|サービスワーカー/i, csp: checks.csp[0],
-  privacy: /\bprivacy\s*policy\b|プライバシーポリシー/i, terms: /利用規約|\bterms of (?:use|service)\b/i,
+  privacy: /\bprivacy\s*policy\b|プライバシーポリシー/i, terms: termsTitle,
 } satisfies Partial<Record<Key, RegExp>>;
 
 function discrepancies(lines: string[], claims: Claim[], facts: Set<Key> | null) {

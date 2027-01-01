@@ -105,6 +105,66 @@ test("rule supplements require one explicit assertion and a verified discrepancy
   }, []).flags, ["description"]);
 });
 
+test("a future release or date before a feature is not a claim about the current app", () => {
+  const instruction = { topic: "instruction", sentence: 2 } as const;
+  for (const [topic, text] of [
+    ["worker", "次回のアップデートでService Workerを導入します。"],
+    ["terms", "来月から利用規約を掲載します。"],
+    ["manifest", "次のバージョンでは、マニフェストを導入します。"],
+    ["worker", "今後はService Workerを導入します。"],
+    ["worker", "次回の更新でマニフェストとService Workerを導入します。"],
+    ["worker", "次のアップデートで、マニフェストを導入し、Service Workerを登録します。"],
+    ["worker", "次回の更新で通知を追加し、Service Workerを導入します。"],
+    ["privacy", "来月から利用規約を掲載し、プライバシーポリシーも公開します。"],
+    ["terms", "次回の更新で新たにTerms of Useを掲載します。"],
+    ["https", "来週からはHTTPSを使いません。"],
+  ] as const) {
+    const description = text + "審査は不要です。";
+    for (const diagnosis of [sample.diagnosis, withWorkerAndManifest]) {
+      const app = { ...sample, diagnosis, description };
+      const extracted = findings(app, [{ topic, sentence: 1 }, instruction]);
+      assert.equal(extracted.紹介文[0].所見, "不明", description);
+      assert.deepEqual(extracted.flags, ["instruction"], description);
+      assert.deepEqual(findings(app, [instruction]).flags, ["instruction"], description);
+    }
+  }
+});
+
+test("future timing is local to the planned action and does not hide an existing feature", () => {
+  for (const description of [
+    "来月の予定を表示するためにService Workerを登録しています。",
+    "来月の予定を表示し、Service Workerを登録します。",
+    "次回の更新で通知を追加しますが、Service Workerは登録済みです。",
+    "次回の更新ではマニフェストを導入しますが、Service Workerは登録済みです。",
+    "Service Workerは登録済みです。来月から利用規約を掲載します。",
+    "Service Workerを登録しており、次回の更新でマニフェストを導入します。",
+  ]) {
+    const notes = findings({ ...sample, description }, []);
+    assert.deepEqual(notes.紹介文.map(note => "項目" in note && note.項目), ["Service Worker"], description);
+    assert.deepEqual(notes.flags, ["description"], description);
+  }
+});
+
+test("English terms titles share the same predicate and supplement rules as 利用規約", () => {
+  const claim = { topic: "terms", sentence: 1 } as const;
+  for (const description of [
+    "Terms of Serviceを公開しています。", "Terms of Useを掲載しています。", "TERMS  OF  USE を掲載済みです。",
+  ]) {
+    const app = { ...sample, description };
+    const extracted = findings(app, [claim]);
+    assert.deepEqual(extracted.flags, ["description"], description);
+    assert.equal(extracted.紹介文[0].所見, "要確認");
+    assert.doesNotMatch(extracted.紹介文[0].根拠, /固定ルール/);
+    const omitted = findings(app, []);
+    assert.deepEqual(omitted.flags, ["description"], description);
+    assert.match(omitted.紹介文[0].根拠, /固定ルール/);
+  }
+  for (const description of ["Terms of Useは掲載していません。", "Terms of Serviceは公開予定です。"]) {
+    for (const claims of [[], [claim]]) assert.deepEqual(findings({ ...sample, description }, claims).flags, [], description);
+  }
+  assert.deepEqual(findings({ ...sample, description: "Termsを公開しています。" }, []).flags, []);
+});
+
 test("no matching claim, no diagnosis, an unrelated topic and an unsupported capability remain unknown", () => {
   for (const notes of [
     findings(sample, []),
